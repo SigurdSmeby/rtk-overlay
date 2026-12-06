@@ -196,8 +196,23 @@ def names_of(char):
     return list(unique.values())
 
 
-def section(char, config, extra=""):
-    """One kanji, part or named shape: keyword, parts and stories."""
+def other_forms(char):
+    """The radical's other shapes that RTK has a name for: 人 -> 亻, 𠆢."""
+    main = RADICALS.get(char, (char,))[0]
+    rows = ""
+    for form, (form_main, _) in RADICALS.items():
+        if form_main == main and form != char and PART_NAMES.get(form):
+            first, *rest = names_of(form)
+            rows += (
+                f'<div class="p"><span class="g" lang="ja">{form}</span><span class="m">{escape(first)}'
+                + (f' <span class="n">· {escape(", ".join(rest))}</span>' if rest else "")
+                + "</span></div>"
+            )
+    return f'<div class="t"><span class="n">Other forms</span><div class="sub">{rows}</div></div>' if rows else ""
+
+
+def section(char, config, extra="", is_word=False):
+    """One kanji, part or named shape: keyword, parts and stories. Its other forms only if it is the whole word."""
     names = names_of(char) or ["not in RTK"]
     stories = RTK.get(char, ["", [], []])[1]
     shown, more = stories[: config["stories"]], stories[config["stories"] :]
@@ -209,6 +224,7 @@ def section(char, config, extra=""):
         + (f' <span class="n">· {escape(", ".join(names[1:]))}</span>' if names[1:] else "")
         + "".join(part_html(p, main_radical, config["levels"]) for p in parts)
         + filed_under(parts, main_radical)
+        + (other_forms(char) if is_word else "")
         + story_html(shown)
         + (
             f'<details class="more"><summary>{"More stories" if shown else "Stories"} ({len(more)})</summary>'
@@ -222,10 +238,11 @@ def section(char, config, extra=""):
 
 
 def panel(word, is_open=True, config=DEFAULTS):
-    chars = list(dict.fromkeys(KANJI.findall(strip_html(word))))
+    word = re.sub(r"\[.*?\]", "", strip_html(word)).strip()  # Migaku: 二人[ふたり;a]
+    chars = list(dict.fromkeys(KANJI.findall(word)))
     if not chars:
         return ""
-    sections = "".join(section(c, config) for c in chars)
+    sections = "".join(section(c, config, is_word=c == word) for c in chars)
     return (
         f'<details id="rtk" class="{config["side"]}" style="--w:{config["width"]}px;--f:{config["text_size"]}px"'
         f'{" open" if is_open else ""} onmousedown="{KEEP_FOCUS}" ontoggle="pycmd(&quot;rtk:&quot; + this.open)">'

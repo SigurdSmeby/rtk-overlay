@@ -171,7 +171,7 @@ class Index:
         config = settings()
         sections = ""
         for part in parts:
-            sections += section(part, config, self.appears_in(part, len(parts) == 1))
+            sections += section(part, config, self.appears_in(part, len(parts) == 1), is_word=single)
         if others:
             sections += f'<section><div class="n">Similar names ({len(others)})</div>{self.chips(others[:MAX_WORDS])}</section>'
         # an English name is mostly about the part, a Japanese word about the word
