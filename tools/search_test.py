@@ -1,5 +1,5 @@
 import sys,time
-src=open(sys.argv[4]).read(); exec(src[:src.index("R=m.radical_deck()")])
+src=open(sys.argv[4]).read(); exec(src[:src.index("R=m.RADICALS")])
 class AM:
     def getConfig(s,n): return {}
 mw.addonManager=AM(); import rtk_overlay.search as s

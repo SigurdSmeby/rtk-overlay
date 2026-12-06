@@ -5,7 +5,7 @@ import aqt, anki.lang; anki.lang.set_lang("en")
 class MW: pass
 mw=MW(); mw.col=Collection(B+"/User 1/collection.anki2"); aqt.mw=mw
 import rtk_overlay as m
-R=m.radical_deck(); notes={n["Kanji"]:n for n in (mw.col.get_note(i) for i in mw.col.find_notes(f'"note:{m.KANJI_NOTE}"'))}
+R=m.RADICALS; notes={n["Kanji"]:n for n in (mw.col.get_note(i) for i in mw.col.find_notes(f'"note:Kanji - Heisig order (new edition)"'))}
 main=lambda g:R.get(g,(g,))[0]
 def svg(c):
     if len(c)!=1: return set()
@@ -29,7 +29,7 @@ def visit(k,i,kids,istop):
             if istop: top[i]=(ids,sum(t)-c)
             else: sub[i,ids,sum(t)-c].add(k)
     for n in kids: visit(k,n[0] or n[1][0],n[2],False)
-for k in allk: visit(k,k,m.find_parts(k,notes[k],R)[0],True)
+for k in allk: visit(k,k,m.find_parts(k)[0],True)
 miss=[x for x in sub if x[2]<0]; over=[x for x in sub if x[2]>0]
 f=lambda L:" ".join(f"{i}={p}{d:+d}x{len(sub[i,p,d])}" for i,p,d in sorted(L,key=lambda x:-len(sub[x])))
 print("SUBPARTS missing strokes",len(miss),"\n",f(miss)); print("SUBPARTS too many",len(over),"\n",f(over))

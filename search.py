@@ -13,14 +13,12 @@ from aqt.webview import AnkiWebView
 from . import (
     ANSWER_FIELDS,
     KANJI,
-    KANJI_NOTE,
     PART_NAMES,
+    RADICALS,
     RTK,
     STYLE,
-    kanji_notes,
     linked_field,
     names_of,
-    radical_deck,
     section,
     settings,
     tree,
@@ -62,7 +60,6 @@ class Index:
     """Everything that can be searched. Built when the window opens, so it has your newest cards."""
 
     def __init__(self):
-        self.radicals = radical_deck()
         self.used_in = defaultdict(set)  # part, or name of a shape without a character -> kanji, at any depth
 
         def walk(kanji, level):
@@ -73,8 +70,7 @@ class Index:
         for char, (keyword, _, _) in RTK.items():
             if keyword:  # skip shapes that only exist as parts
                 walk(char, tree(char))
-        notes = {n["Kanji"]: n for n in map(mw.col.get_note, mw.col.find_notes(f'"note:{KANJI_NOTE}"'))}
-        self.names = {p: names_of(p, notes.get(p), self.radicals) for p in {**RTK, **PART_NAMES, **notes, **self.radicals}}
+        self.names = {p: names_of(p) for p in {**RTK, **PART_NAMES, **RADICALS}}
 
         self.words = {}  # word -> (reading, romaji, meaning)
         fields, linked = settings()["fields"], {}
@@ -153,8 +149,8 @@ class Index:
                 else ""
             )
 
-        main = lambda p: self.radicals.get(p, (p,))[0]
-        others = [p for p in self.used_in if p != part and main(p) == main(part)] if part in self.radicals else []
+        main = lambda p: RADICALS.get(p, (p,))[0]
+        others = [p for p in self.used_in if p != part and main(p) == main(part)] if part in RADICALS else []
         out = ""
         for form in [part, *others]:
             kanji = sorted(self.used_in.get(form, set()) - {part}, key=lambda k: (-self.word_count.get(k, 0), k))
@@ -172,10 +168,10 @@ class Index:
             return f'<section class="n">Nothing found for “{escape(query)}”.</section>'
         single = parts == [query]  # its words are listed under the kanji itself
         out = "" if single or not words else f'<section><div class="n">Your words ({len(words)})</div>{self.word_list(words)}</section>'
-        notes, config = kanji_notes([p for p in parts if KANJI.fullmatch(p)]), settings()
+        config = settings()
         sections = ""
         for part in parts:
-            sections += section(part, notes.get(part), self.radicals, config, self.appears_in(part, len(parts) == 1))
+            sections += section(part, config, self.appears_in(part, len(parts) == 1))
         if others:
             sections += f'<section><div class="n">Similar names ({len(others)})</div>{self.chips(others[:MAX_WORDS])}</section>'
         # an English name is mostly about the part, a Japanese word about the word

@@ -1,6 +1,6 @@
 import sys
 src=open(sys.argv[4]).read(); exec(src[:src.index("sub=collections")])
-ST={k:m.all_stories(k,notes[k]) for k in notes}
+ST={k:m.RTK[k][1] for k in notes}
 def desc(t): return {x for g,n,c in t for x in {g or n[0]}|desc(c)}
 D={k:desc(m.tree(k)) for k in notes}
 C="""亻:chuck norris|norris;亻:jedi;亻:pity (the|da) foo;忄:\\bdata\\b;忄:picard;攵:hitler;攵:taskmistress;疒:caveman;足:pirate;足:peg[- ]?leg;⻊:pirate;⻊:peg[- ]?leg;⻊:wooden leg;龰:peg[- ]?leg;乂:wolverine;彡:mystique;彡:play-?doh;彡:shape-?shifter

@@ -1,5 +1,5 @@
 import sys
-src=open(sys.argv[4]).read(); exec(src[:src.index("R=m.radical_deck()")])
+src=open(sys.argv[4]).read(); exec(src[:src.index("R=m.RADICALS")])
 c=mw.col; cfg={}
 class AM:
     def getConfig(s,n): return cfg
@@ -7,7 +7,7 @@ class PM: profile={}
 mw.addonManager=AM(); mw.pm=PM(); import rtk_overlay.search as s
 def state(q,kind):
     k=c.get_card(c.find_cards(q)[0]); h=m.on_card_will_show("",k,kind); return "none" if not h else "open" if " open onmouse" in h else "closed"
-K='"note:%s" Kanji:糸'%m.KANJI_NOTE; R_='"note:%s" Radical:水'%m.RADICAL_NOTE; W="note:Manabi Word:解く"
+K='"note:%s" Kanji:糸'%"Kanji - Heisig order (new edition)"; R_='"note:%s" Radical:水'%"Kanji Radical English"; W="note:Manabi Word:解く"
 both=lambda q:(state(q,"reviewQuestion"),state(q,"reviewAnswer"))
 assert both(W)==("open","open") and both(K)==("closed","open"),(both(W),both(K))
 assert both(R_)==("none","none"),both(R_)

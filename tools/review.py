@@ -2,7 +2,7 @@ import sys,json
 src=open(sys.argv[4]).read(); sys.argv=sys.argv[:4]+sys.argv[5:]
 pre=src[:src.index("sub=collections")]; exec(pre)
 out=sys.argv[4]
-m.apply_fixes("忘 = 亡 心\n# x\nbad line\n林 = 木×2"); t=m.find_parts("林",notes["林"],R)[0]; assert t[0][0]=="木" and "×2" in t[0][1]
+m.apply_fixes("忘 = 亡 心\n# x\nbad line\n林 = 木×2"); t=m.find_parts("林")[0]; assert t[0][0]=="木" and "×2" in t[0][1]
 def strokes(i,kids):
     c=cnt(i)
     if c: return c
@@ -20,17 +20,17 @@ order+=[p for p,_ in inside.most_common() if p not in word]; seen=set(order)
 order+=[k for k in [*m.PART_NAMES,*m.RTK] if not (k in seen or seen.add(k))]
 cards=[];sus=0
 for k in order:
-    n=notes.get(k); t,r=m.find_parts(k,n,R); bad=False
+    n=notes.get(k); t,r=m.find_parts(k); bad=False
     def chk(i,kids):
         global bad
         if not kids or i=="車": return False  # 十田十 share one long stroke
         v=[mul(q) for q in kids]; c=cnt(i)
         return bool(c and all(v) and abs(sum(v)-c)>1) or any(chk(q[0] or q[1][0],q[2]) for q in kids)
     bad=chk(k,t); sus+=bad
-    names=m.names_of(k,n,R) or ["no name"]; kw=names[0]; e=m.escape
+    names=m.names_of(k) or ["no name"]; kw=names[0]; e=m.escape
     also=f' <span class="n">· {e(", ".join(names[1:]))}</span>' if names[1:] else ""
     group=("m" if k in mine else "")+("p" if k in parts else "")
-    cards.append(f'<article data-k="{e(k)}" data-g="{group}" data-s="{e((k+" "+" ".join(names)).lower())}" class="{"sus" if bad else ""}"><label><input type="checkbox"> wrong</label><span class="k">{k if len(k)==1 else ""}</span><span class="kw">{e(kw)}</span>{also}{"".join(m.part_html(p,R,r) for p in t)}{m.filed_under(t,r,R)}</article>')
+    cards.append(f'<article data-k="{e(k)}" data-g="{group}" data-s="{e((k+" "+" ".join(names)).lower())}" class="{"sus" if bad else ""}"><label><input type="checkbox"> wrong</label><span class="k">{k if len(k)==1 else ""}</span><span class="kw">{e(kw)}</span>{also}{"".join(m.part_html(p,r) for p in t)}{m.filed_under(t,r)}</article>')
 css=m.STYLE.replace("<style>","").replace("</style>","").replace("#rtk{position:fixed;","#none{").replace("#rtk ","article ")
 open(out,"w").write(f'''<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>RTK parts review</title><style>{css}
 :root{{color-scheme:light dark}}body{{font:15px/1.45 sans-serif;margin:0}}header{{position:sticky;top:0;background:Canvas;padding:12px 16px;border-bottom:1px solid #8886;display:flex;gap:14px;flex-wrap:wrap;align-items:center;z-index:2}}

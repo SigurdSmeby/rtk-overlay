@@ -7,7 +7,7 @@ def stem(w):
     return w[:-1] if len(w)>4 and w.endswith("s") and not w.endswith("ss") else w
 docs={}
 for k in notes:
-    st=m.all_stories(k,notes[k])
+    st=m.RTK[k][1]
     if not st: continue
     bag=collections.Counter()
     for s in st:

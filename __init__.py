@@ -1,9 +1,10 @@
 """Show RTK keyword, parts and stories for the word's kanji beside each card.
 
-Keyword and stories come live from the kanji deck, part meanings from the radical deck.
-stories.json holds each kanji's direct parts and fills story gaps:
-{kanji: [keyword, [stories], [[part, [RTK names]], ...]]}
+All kanji data is in the add-on; only your own words are read from your decks.
+stories.json: {kanji: [keyword, [stories], [[direct part, [RTK names]], ...]]}
 A shape without a character has part "" and its own entry under its first RTK name.
+radicals.json: forms {any form of a radical: [main form, meaning]}, e.g. 氵 -> [水, water];
+radical {kanji: its main radical}; also {kanji: [keywords from other RTK editions]}.
 Sources: structure from github.com/gabor-kovacs/the-kanji-map (built on KanjiVG, CC BY-SA 3.0), checked by
 stroke count and completed by hand; names and stories from github.com/hochanh/rtk-search.
 """
@@ -31,11 +32,11 @@ from aqt.qt import (
 
 AUTOMATIC_FIELDS = ("Word", "Kanji")  # the first one a note has
 ANSWER_FIELDS = ("Kanji", "Radical")  # here the panel is the answer itself
-KANJI_NOTE = "Kanji - Heisig order (new edition)"
-RADICAL_NOTE = "Kanji Radical English"
 LOOKALIKE = {"肉": "月", "匸": "匚"}  # radical -> how it is drawn inside a kanji
 OPEN_KEY = "rtk_overlay_open"  # kept in the Anki profile, so it survives restarts
 RTK = json.loads((Path(__file__).parent / "stories.json").read_text(encoding="utf8"))
+_info = json.loads((Path(__file__).parent / "radicals.json").read_text(encoding="utf8"))
+RADICALS, MAIN_RADICAL, ALSO = _info["forms"], _info["radical"], _info["also"]
 
 FIXES = Path(__file__).parent / "user_files" / "fixes.txt"  # Anki keeps user_files when an add-on updates
 
@@ -108,27 +109,6 @@ font-size:var(--f);line-height:1.45;background:#fff;color:#222;border:1px solid 
 KEEP_FOCUS = "if (event.target.closest('button,summary')) event.preventDefault()"
 
 
-def kanji_notes(chars):
-    if not chars:
-        return {}
-    query = f'"note:{KANJI_NOTE}" ({" OR ".join(f"Kanji:{c}" for c in chars)})'
-    return {n["Kanji"]: n for n in map(mw.col.get_note, mw.col.find_notes(query))}
-
-
-def radical_deck():
-    """{any form of a radical: (main form, meaning)}, e.g. 氵 -> (水, water)."""
-    out, variants = {}, {}
-    for i in mw.col.find_notes(f'"note:{RADICAL_NOTE}"'):
-        n = mw.col.get_note(i)
-        entry = (n["Radical"], strip_html(n["Meaning"]))
-        out[n["Radical"]] = entry
-        for v in json.loads(n["Structured"] or "{}").get("variants", []):
-            variants.setdefault(v, entry)
-    if "ハ" in variants:  # still filed under 八, but in RTK it is animal legs and not eight
-        variants["ハ"] = (variants["ハ"][0], "")
-    return variants | out
-
-
 def tree(char, above=()):
     """[(glyph, names, children)] for a kanji, or for the name of a shape without a character."""
     above = (*above, char)
@@ -139,11 +119,11 @@ def tree(char, above=()):
     ]
 
 
-def find_parts(char, note, radicals):
+def find_parts(char):
     """(tree of parts, the node that is the kanji's main radical)"""
     top = tree(char)
-    main = lambda g: radicals.get(g, (g,))[0]
-    radical = main(strip_html(note["Kanji Radical"])) if note else ""
+    main = lambda g: RADICALS.get(g, (g,))[0]
+    radical = main(MAIN_RADICAL.get(char, ""))
     if not radical or radical == main(char):
         return top, None
     level = top
@@ -168,18 +148,18 @@ def toggle(label, target):
     return f'<button type="button" aria-expanded="false" onclick="{js}">{label}</button>'
 
 
-def part_html(node, radicals, main_radical, levels=0, depth=1):
+def part_html(node, main_radical, levels=0, depth=1):
     glyph, names, children = node
     times = next((n for n in names if n.startswith("×")), "")  # 林 = 木 ×2
     names = [n for n in names if n != times]
-    main_form, meaning = radicals.get(glyph, (glyph, ""))
+    main_form, meaning = RADICALS.get(glyph, (glyph, ""))
     known = {m.strip().lower() for m in meaning.split(",")}
     names = [n for n in names if n.lower() not in known]
     stories = next((RTK[g][1] for g in (glyph, main_form if meaning else glyph) if g in RTK and RTK[g][1]), [])
     if not meaning and names:
         meaning, names = names[0], names[1:]
     folded = bool(children) and depth == levels
-    below = "".join(part_html(c, radicals, main_radical, levels, depth + 1) for c in children)
+    below = "".join(part_html(c, main_radical, levels, depth + 1) for c in children)
     return (
         f'<div{" class=t" if depth == 1 else ""}><div class="p"><span class="g" lang="ja">{escape(glyph)}</span>'
         + f'<span class="m">{times and f"<b>{times}</b> "}{escape(meaning)}'
@@ -195,49 +175,40 @@ def part_html(node, radicals, main_radical, levels=0, depth=1):
     )
 
 
-def filed_under(parts, node, radicals):
+def filed_under(parts, node):
     """Line for a main radical that isn't one of the parts shown."""
     def shown(level):
         return any(n is node or shown(n[2]) for n in level)
 
     if not node or shown(parts):
         return ""
-    meaning = radicals.get(node[0], ("", ""))[1]
+    meaning = RADICALS.get(node[0], ("", ""))[1]
     return f'<div class="t n" lang="ja">Dictionary radical: {escape(node[0])} {escape(meaning)}</div>'
 
 
-def all_stories(char, note):
-    """The deck's stories first, then the RTK site's, without repeats."""
-    deck = [strip_html(note[f]).strip() for f in ("Koohii Story 1", "Koohii Story 2")] if note else []
-    unique = {}
-    for story in filter(None, deck + RTK.get(char, ["", [], []])[1]):
-        unique.setdefault(re.sub(r"\W", "", story.lower())[:50], story)
-    return list(unique.values())
-
-
-def names_of(char, note, radicals):
+def names_of(char):
     """All names without repeats, the RTK keyword first."""
-    keyword = note and strip_html(note["Keyword"]) or RTK.get(char, [""])[0]
-    meanings = re.split("[,;]", radicals.get(char, ("", ""))[1])
+    keyword = RTK.get(char, [""])[0]
+    meanings = re.split("[,;]", RADICALS.get(char, ("", ""))[1])
     unique = {}
-    for name in filter(None, (n.strip() for n in [keyword, *PART_NAMES.get(char, ()), *meanings])):
+    for name in filter(None, (n.strip() for n in [keyword, *ALSO.get(char, ()), *PART_NAMES.get(char, ()), *meanings])):
         unique.setdefault(name.lower(), name)
     return list(unique.values())
 
 
-def section(char, note, radicals, config, extra=""):
+def section(char, config, extra=""):
     """One kanji, part or named shape: keyword, parts and stories."""
-    names = names_of(char, note, radicals) or ["not in RTK"]
-    stories = all_stories(char, note)
+    names = names_of(char) or ["not in RTK"]
+    stories = RTK.get(char, ["", [], []])[1]
     shown, more = stories[: config["stories"]], stories[config["stories"] :]
-    parts, main_radical = find_parts(char, note, radicals)
+    parts, main_radical = find_parts(char)
     return (
         "<section>"
         + (f'<span class="k" lang="ja">{char}</span>' if len(char) == 1 else "")
         + f'<span class="kw">{escape(names[0])}</span>'
         + (f' <span class="n">· {escape(", ".join(names[1:]))}</span>' if names[1:] else "")
-        + "".join(part_html(p, radicals, main_radical, config["levels"]) for p in parts)
-        + filed_under(parts, main_radical, radicals)
+        + "".join(part_html(p, main_radical, config["levels"]) for p in parts)
+        + filed_under(parts, main_radical)
         + story_html(shown)
         + (
             f'<details class="more"><summary>{"More stories" if shown else "Stories"} ({len(more)})</summary>'
@@ -254,8 +225,7 @@ def panel(word, is_open=True, config=DEFAULTS):
     chars = list(dict.fromkeys(KANJI.findall(strip_html(word))))
     if not chars:
         return ""
-    notes, radicals = kanji_notes(chars), radical_deck()
-    sections = "".join(section(c, notes.get(c), radicals, config) for c in chars)
+    sections = "".join(section(c, config) for c in chars)
     return (
         f'<details id="rtk" class="{config["side"]}" style="--w:{config["width"]}px;--f:{config["text_size"]}px"'
         f'{" open" if is_open else ""} onmousedown="{KEEP_FOCUS}" ontoggle="pycmd(&quot;rtk:&quot; + this.open)">'
