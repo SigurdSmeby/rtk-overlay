@@ -11,8 +11,8 @@ from aqt.qt import QDialog, QHBoxLayout, QLineEdit, QPushButton, Qt, QTimer, QVB
 from aqt.webview import AnkiWebView
 
 from . import (
+    ANSWER_FIELDS,
     KANJI,
-    KANJI_FIELDS,
     KANJI_NOTE,
     PART_NAMES,
     RTK,
@@ -82,13 +82,10 @@ class Index:
             "select nid, min(case when odid then odid else did end) from cards group by nid order by nid"
         ):
             note = mw.col.get_note(note_id)
-            note_type = note.note_type()["name"]
-            if note_type in KANJI_FIELDS:
-                continue
-            key = deck_id, note_type
+            key = deck_id, note.mid
             if key not in linked:
-                linked[key] = linked_field(deck_id, note_type, fields)
-            if linked[key] not in note:
+                linked[key] = linked_field(deck_id, note, fields)
+            if linked[key] in ANSWER_FIELDS or linked[key] not in note:  # single kanji are not words
                 continue
             word = re.sub(r"\[.*?\]", "", strip_html(note[linked[key]])).strip()  # Migaku: 二人[ふたり;a]
             first = lambda *names: next((strip_html(note[f]).strip() for f in names if f in note and note[f]), "")

@@ -29,10 +29,10 @@ from aqt.qt import (
     QTableWidgetItem,
 )
 
-WORD_FIELD = "Word"
+AUTOMATIC_FIELDS = ("Word", "Kanji")  # the first one a note has
+ANSWER_FIELDS = ("Kanji", "Radical")  # here the panel is the answer itself
 KANJI_NOTE = "Kanji - Heisig order (new edition)"
 RADICAL_NOTE = "Kanji Radical English"
-KANJI_FIELDS = {KANJI_NOTE: "Kanji", RADICAL_NOTE: "Radical"}  # here the panel is the answer itself
 LOOKALIKE = {"肉": "月", "匸": "匚"}  # radical -> how it is drawn inside a kanji
 OPEN_KEY = "rtk_overlay_open"  # kept in the Anki profile, so it survives restarts
 RTK = json.loads((Path(__file__).parent / "stories.json").read_text(encoding="utf8"))
@@ -275,22 +275,22 @@ def settings():
     return config
 
 
-def linked_field(deck_id, note_type, fields):
-    """Field chosen in the settings for the deck or its nearest parent ("" = off), else the usual one."""
+def linked_field(deck_id, note, fields):
+    """Field chosen in the settings for the deck or its nearest parent ("" = off), else the automatic one."""
     for i in [deck_id, *(d["id"] for d in reversed(mw.col.decks.parents(deck_id)))]:
         if str(i) in fields:
             return fields[str(i)]
-    return KANJI_FIELDS.get(note_type, WORD_FIELD)
+    return next((f for f in AUTOMATIC_FIELDS if f in note), "")
 
 
 def on_card_will_show(text, card, kind):
-    note, note_type, config = card.note(), card.note_type()["name"], settings()
-    field = linked_field(card.odid or card.did, note_type, config["fields"])
+    note, config = card.note(), settings()
+    field = linked_field(card.odid or card.did, note, config["fields"])
     if field not in note:
         return text
     is_answer = kind.endswith("Answer")
     is_open = is_answer if config["open_only_on_answer"] else mw.pm.profile.get(OPEN_KEY, True)
-    if note_type in KANJI_FIELDS and not is_answer:
+    if field in ANSWER_FIELDS and not is_answer:
         is_open = False
     html = panel(note[field], is_open, config)
     return text + STYLE + html if html else text
@@ -381,7 +381,7 @@ def show_settings():
     form.addRow(answer_box)
     table, field_boxes = field_table(config["fields"])
     form.addRow(table)
-    form.addRow(QLabel("Automatic: same as the deck above it, otherwise Word, Kanji or Radical."))
+    form.addRow(QLabel("Automatic: same as the deck above it, otherwise the field Word, or Kanji if there is no Word."))
     buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
     buttons.accepted.connect(dialog.accept)
     buttons.rejected.connect(dialog.reject)
