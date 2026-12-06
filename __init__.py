@@ -148,7 +148,7 @@ font-size:var(--f);line-height:1.45;background:#fff;color:#222;border:1px solid 
 #rtk .r{white-space:nowrap;font-size:calc(var(--f)*.73);padding:0 6px;border:1px solid #8888;border-radius:8px}
 #rtk button{all:unset;cursor:pointer;white-space:nowrap;font-size:calc(var(--f)*.8);padding:0 6px;border-radius:4px;opacity:.6}
 #rtk button:hover,#rtk button:focus-visible,#rtk button[aria-expanded=true]{background:#8883;opacity:1}
-#rtk button.g{padding:0;opacity:1}
+#rtk button.g,#rtk button.k{padding:0;opacity:1}
 #rtk .c{opacity:1;font-size:calc(var(--f)*1.33);padding:1px 4px}
 #rtk .e{float:right;font-size:calc(var(--f)*1.07)}
 #rtk .s.own{border-color:#3fa46a;white-space:pre-line}
@@ -197,9 +197,9 @@ def story_html(stories, own=None):
     return "".join(f'<div class="s{" own" if s == own else ""}">{escape(s)}</div>' for s in stories)
 
 
-def glyph_html(glyph):
-    """A part you can click to look it up."""
-    return f'<button type="button" class="g" lang="ja" data-q="{escape(glyph)}" title="Look up">{escape(glyph)}</button>'
+def glyph_html(glyph, kind="g"):
+    """A part (g) or the main kanji (k) that you can click to look it up."""
+    return f'<button type="button" class="{kind}" lang="ja" data-q="{escape(glyph)}" title="Look up">{escape(glyph)}</button>'
 
 
 def toggle(label, target):
@@ -299,7 +299,7 @@ def section(char, config, extra="", is_word=False):
     parts, main_radical = find_parts(char)
     return (
         f'<section><button type="button" class="e" data-edit="{escape(char)}" title="Edit story, names and parts">✎</button>'
-        + (f'<span class="k" lang="ja">{char}</span>' if len(char) == 1 else "")
+        + (glyph_html(char, "k") if len(char) == 1 else "")
         + f'<span class="kw">{escape(names[0])}</span>'
         + (f' <span class="n">· {escape(", ".join(names[1:]))}</span>' if names[1:] else "")
         + "".join(part_html(p, main_radical, config["levels"]) for p in parts)
