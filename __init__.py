@@ -124,6 +124,8 @@ def radical_deck():
         out[n["Radical"]] = entry
         for v in json.loads(n["Structured"] or "{}").get("variants", []):
             variants.setdefault(v, entry)
+    if "ハ" in variants:  # still filed under 八, but in RTK it is animal legs and not eight
+        variants["ハ"] = (variants["ハ"][0], "")
     return variants | out
 
 
@@ -173,9 +175,9 @@ def part_html(node, radicals, main_radical, levels=0, depth=1):
     main_form, meaning = radicals.get(glyph, (glyph, ""))
     known = {m.strip().lower() for m in meaning.split(",")}
     names = [n for n in names if n.lower() not in known]
+    stories = next((RTK[g][1] for g in (glyph, main_form if meaning else glyph) if g in RTK and RTK[g][1]), [])
     if not meaning and names:
         meaning, names = names[0], names[1:]
-    stories = next((RTK[g][1] for g in (glyph, main_form) if g in RTK and RTK[g][1]), [])
     folded = bool(children) and depth == levels
     below = "".join(part_html(c, radicals, main_radical, levels, depth + 1) for c in children)
     return (
