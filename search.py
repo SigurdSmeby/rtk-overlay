@@ -11,18 +11,18 @@ from aqt.qt import QDialog, QHBoxLayout, QLineEdit, QPushButton, Qt, QTimer, QVB
 from aqt.webview import AnkiWebView
 
 from . import (
-    ANSWER_FIELDS,
     KANJI,
+    ON_CLICK,
     PART_NAMES,
     RADICALS,
     RTK,
     STYLE,
-    linked_field,
     names_of,
     section,
     settings,
     tree,
 )
+from .words import my_words
 
 KANA = re.compile(r"[ぁ-ヿ]")
 MAX_SECTIONS, MAX_WORDS = 6, 100
@@ -31,19 +31,13 @@ PAGE = """<style>
 body{margin:0}
 #rtk.search{position:static;width:auto;max-height:none;border:0;border-radius:0;box-shadow:none;min-height:100vh}
 #rtk .a{margin-top:10px}
-#rtk [data-q]{opacity:1;font-size:calc(var(--f)*1.33);padding:1px 4px}
 #rtk .o{opacity:.45}
 #rtk .w{display:flex;gap:10px;align-items:baseline}
-#rtk .w [data-q]{font-size:calc(var(--f)*1.13)}
-#rtk .p .g{cursor:pointer}
-</style><div id="rtk" class="search"></div><script>
+#rtk .w .c{font-size:calc(var(--f)*1.13)}
+</style><div id="rtk" class="search" onclick="ON_CLICK"></div><script>
 const box = document.getElementById("rtk");
 function show(html, size) { box.style.setProperty("--f", size + "px"); box.innerHTML = html; scrollTo(0, 0); }
-box.onclick = e => {
-  const hit = e.target.closest("[data-q], .p .g"), q = hit && (hit.dataset.q || hit.textContent);
-  if (q) pycmd("find:" + q);
-};
-</script>"""
+</script>""".replace("ON_CLICK", ON_CLICK)
 
 HELP = (
     '<section class="n">Type a word (解く, とく), a kanji or part (解, 氵), or a name in English '
@@ -72,26 +66,8 @@ class Index:
                 walk(char, tree(char))
         self.names = {p: names_of(p) for p in {**RTK, **PART_NAMES, **RADICALS}}
 
-        self.words = {}  # word -> (reading, romaji, meaning)
-        fields, linked = settings()["fields"], {}
-        for note_id, deck_id in mw.col.db.all(
-            "select nid, min(case when odid then odid else did end) from cards group by nid order by nid"
-        ):
-            note = mw.col.get_note(note_id)
-            key = deck_id, note.mid
-            if key not in linked:
-                linked[key] = linked_field(deck_id, note, fields)
-            if linked[key] in ANSWER_FIELDS or linked[key] not in note:  # single kanji are not words
-                continue
-            word = re.sub(r"\[.*?\]", "", strip_html(note[linked[key]])).strip()  # Migaku: 二人[ふたり;a]
-            first = lambda *names: next((strip_html(note[f]).strip() for f in names if f in note and note[f]), "")
-            row = (
-                first("Word Hiragana", "Reading"),
-                first("Word Romaji", "Romaji"),
-                first("Word Meaning", "Meaning", "English", "Sentence Meaning"),
-            )
-            if word and (word not in self.words or not self.words[word][0]):
-                self.words[word] = row
+        my_words.cache_clear()  # with your newest cards
+        self.words = my_words()
         self.word_count = defaultdict(int)
         for word in self.words:
             for char in set(word):
@@ -128,14 +104,14 @@ class Index:
     def chips(self, parts):
         """Clickable kanji; the ones in none of your words are dimmed."""
         return "".join(
-            f'<button type="button" lang="ja" data-q="{escape(p)}" title="{escape(", ".join(self.names.get(p, [])))}"'
-            f'{"" if self.word_count.get(p) else " class=o"}>{escape(p)}</button>'
+            f'<button type="button" class="c{"" if self.word_count.get(p) else " o"}" lang="ja" data-q="{escape(p)}" title="{escape(", ".join(self.names.get(p, [])))}"'
+            f">{escape(p)}</button>"
             for p in parts
         )
 
     def word_list(self, words):
         rows = "".join(
-            f'<div class="w"><button type="button" lang="ja" data-q="{escape(w)}">{escape(w)}</button><span>'
+            f'<div class="w"><button type="button" class="c" lang="ja" data-q="{escape(w)}">{escape(w)}</button><span>'
             f'<span class="n">{escape(self.words[w][0])}</span> {escape(self.words[w][2])}</span></div>'
             for w in words[:MAX_WORDS]
         )
@@ -190,7 +166,7 @@ class SearchWindow(QDialog):
         self.back = QPushButton("Back", autoDefault=False, enabled=False)
         self.back.clicked.connect(self.go_back)
         self.web = AnkiWebView(self, "RTK search")
-        self.web.set_bridge_command(self.on_click, self)
+        self.web.set_bridge_command(lambda message: None, self)  # on_js_message handles the clicks
         self.web.stdHtml(STYLE + PAGE, context=self)
         self.timer = QTimer(self, singleShot=True, interval=250)  # wait for a pause in typing
         self.timer.timeout.connect(self.search)
@@ -215,11 +191,15 @@ class SearchWindow(QDialog):
         self.search()
         self.back.setEnabled(bool(self.history))
 
-    def on_click(self, message):
-        query = message.removeprefix("find:")
-        if query != message and query != self.box.text():
-            self.history.append(self.box.text())
+    def visit(self, query):
+        if query != self.box.text():
+            if self.box.text():
+                self.history.append(self.box.text())
             self.look_up(query)
+
+    def reload(self):
+        self.index = Index()
+        self.search()
 
     def go_back(self):
         self.look_up(self.history.pop())
@@ -228,7 +208,7 @@ class SearchWindow(QDialog):
 window = None
 
 
-def show_search():
+def show_search(query=None):
     global window
     if not window:
         window = SearchWindow()
@@ -236,6 +216,8 @@ def show_search():
         window.show()
     window.raise_()
     window.activateWindow()
+    if query:
+        window.visit(query)
     window.box.setFocus()
     window.box.selectAll()
 

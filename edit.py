@@ -1,0 +1,69 @@
+"""The pencil button: your own story, names and parts for one kanji."""
+from aqt import mw
+from aqt.qt import QApplication, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QPlainTextEdit
+from aqt.utils import showWarning
+
+from . import EDITS, PART_NAMES, RADICALS, RTK, names_of, parts_text, refresh, save_edit
+
+
+def wrong_part(char, text):
+    """The first thing in the parts field that can't be a part, or None."""
+    for item in text.split():
+        part, times, count = item.partition("×")
+        name = part.replace("_", " ")
+        known = name in RTK or name in PART_NAMES or name in RADICALS
+        if not part or name == char or not known or times and not (count.isdecimal() and 2 <= int(count) <= 9):
+            return item
+    return None
+
+
+def show_edit(char):
+    edit, old_names, old_parts = dict(EDITS.get(char, {})), ", ".join(names_of(char)), parts_text(char)
+    dialog = QDialog(QApplication.activeWindow() or mw)
+    dialog.setWindowTitle(f"Edit {char}")
+    dialog.resize(520, 340)
+    form = QFormLayout(dialog)
+    story = QPlainTextEdit(edit.get("story", ""))
+    story.setPlaceholderText("Your own story. It is always shown first.")
+    story.setTabChangesFocus(True)
+    names, parts = QLineEdit(old_names), QLineEdit(old_parts)
+    form.addRow("My story:", story)
+    form.addRow("Names:", names)
+    form.addRow("", QLabel("Separated by commas, the main name first."))
+    form.addRow("Parts:", parts)
+    form.addRow("", QLabel("Separated by spaces, only the direct parts. Twice the same: 木×2"))
+    kinds = QDialogButtonBox.StandardButton
+    buttons = QDialogButtonBox(kinds.Save | kinds.Cancel | kinds.Reset)
+    reset = buttons.button(kinds.Reset)
+    reset.setText("Back to original")
+    reset.setEnabled(bool(edit))
+    form.addRow(buttons)
+
+    def finish(new):
+        if new != EDITS.get(char, {}):
+            save_edit(char, new)
+            refresh()
+        dialog.accept()
+
+    def save():
+        parts_now = parts.text().replace("　", " ").strip()
+        bad = wrong_part(char, parts_now)
+        if bad:
+            showWarning(f"“{bad}” is not a part I know. Nothing is saved yet.", parent=dialog)
+            return
+        edit.pop("story", None)
+        if story.toPlainText().strip():
+            edit["story"] = story.toPlainText().strip()
+        if names.text().strip(" ,") != old_names:  # unchanged fields keep following the original
+            edit["names"] = [n.strip() for n in names.text().split(",") if n.strip()]
+            if not edit["names"]:
+                del edit["names"]
+        if parts_now.split() != old_parts.split():
+            edit["parts"] = " ".join(parts_now.split())
+        finish(edit)
+
+    buttons.accepted.connect(save)
+    buttons.rejected.connect(dialog.reject)
+    reset.clicked.connect(lambda: finish({}))
+    story.setFocus()
+    dialog.exec()

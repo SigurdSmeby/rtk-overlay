@@ -2,7 +2,8 @@ import sys,re,collections,pathlib
 P,B,SV=sys.argv[1:4]; sys.path[:0]=[P,B+"/addons21"]; sys.dont_write_bytecode=True
 from anki.collection import Collection
 import aqt, anki.lang; anki.lang.set_lang("en")
-class MW: pass
+class MW:
+    class addonManager: getConfig=staticmethod(lambda n:{})
 mw=MW(); mw.col=Collection(B+"/User 1/collection.anki2"); aqt.mw=mw
 import rtk_overlay as m
 R=m.RADICALS; notes={n["Kanji"]:n for n in (mw.col.get_note(i) for i in mw.col.find_notes(f'"note:Kanji - Heisig order (new edition)"'))}

@@ -9,6 +9,7 @@ Sources: structure from github.com/gabor-kovacs/the-kanji-map (built on KanjiVG,
 stroke count and completed by hand; names and stories from github.com/hochanh/rtk-search.
 """
 import json
+import os
 import re
 from html import escape
 from pathlib import Path
@@ -28,53 +29,102 @@ from aqt.qt import (
     QSpinBox,
     QTableWidget,
     QTableWidgetItem,
+    QTimer,
 )
 
 AUTOMATIC_FIELDS = ("Word", "Kanji")  # the first one a note has
 ANSWER_FIELDS = ("Kanji", "Radical")  # here the panel is the answer itself
 LOOKALIKE = {"肉": "月", "匸": "匚"}  # radical -> how it is drawn inside a kanji
 OPEN_KEY = "rtk_overlay_open"  # kept in the Anki profile, so it survives restarts
-RTK = json.loads((Path(__file__).parent / "stories.json").read_text(encoding="utf8"))
+RTK = {}  # filled by load_data()
 _info = json.loads((Path(__file__).parent / "radicals.json").read_text(encoding="utf8"))
 RADICALS, MAIN_RADICAL, ALSO = _info["forms"], _info["radical"], _info["also"]
 
-FIXES = Path(__file__).parent / "user_files" / "fixes.txt"  # Anki keeps user_files when an add-on updates
+USER_FILES = Path(__file__).parent / "user_files"  # Anki keeps this folder when an add-on updates
+FIXES = USER_FILES / "fixes.txt"
+EDITS_FILE = USER_FILES / "my_edits.json"
+EDITS = {}  # made with the pencil button: {kanji: {"story": text, "names": [names], "parts": "亠 𠃊"}}, only what changed
+PART_NAMES = {}  # every RTK name a part goes by, in any kanji
+
+
+def set_parts(char, text):
+    """Give a kanji new direct parts, written as 亠 𠃊 or 木×2; a shape without a character by name, with _ for spaces."""
+    kept = {glyph: names for glyph, names in RTK.get(char, ["", [], []])[2] if glyph}
+    new = []
+    for item in text.split():
+        glyph, _, times = item.partition("×")
+        if len(glyph) == 1:
+            names = kept.get(glyph) or next((n for _, _, ps in RTK.values() for g, n in ps if g == glyph), None)
+            names = names if names is not None else [RTK.get(glyph, [""])[0] or glyph]
+        else:
+            names, glyph = [glyph.replace("_", " ")], ""
+        new.append([glyph, [n for n in names if n[0] != "×"] + ([f"×{times}"] if times else [])])
+    RTK.setdefault(char, ["", [], []])[2] = new
+
+
+def parts_text(char):
+    """The direct parts of a kanji, written the way set_parts reads them."""
+    return " ".join(
+        (glyph or names[0].replace(" ", "_")) + next((n for n in names if n[0] == "×"), "")
+        for glyph, names in RTK.get(char, ["", [], []])[2]
+    )
 
 
 def apply_fixes(text):
-    """Your corrections, one per line: 亡 = 亠 𠃊   or   林 = 木×2. Lines that don't fit are ignored."""
-    names = {}
-    for _, _, parts in RTK.values():
-        for glyph, rtk_names in parts:
-            names.setdefault(glyph, [n for n in rtk_names if not n.startswith("×")])
+    """fixes.txt, one per line: 亡 = 亠 𠃊. Lines that don't fit are ignored."""
     for line in text.splitlines():
         char, eq, right = line.split("#")[0].partition("=")
-        char = char.strip()
-        if not eq or len(char) != 1:
-            continue
-        new = []
-        for item in right.split():
-            glyph, _, times = item.partition("×")
-            if len(glyph) == 1:
-                new.append([glyph, names.get(glyph) or [RTK.get(glyph, [""])[0] or glyph]])
-            else:  # a shape without a character, by its RTK name with _ for spaces
-                new.append(["", [glyph.replace("_", " ")]])
-            if times:
-                new[-1][1] = [*new[-1][1], f"×{times}"]
-        RTK.setdefault(char, ["", [], []])[2] = new
+        if eq and len(char.strip()) == 1:
+            set_parts(char.strip(), right)
 
 
-if FIXES.exists():
-    apply_fixes(FIXES.read_text(encoding="utf8"))
+def load_data():
+    """The stored data with your changes on top. Run again after an edit, so it changes the dicts in place."""
+    RTK.clear()
+    RTK.update(json.loads((Path(__file__).parent / "stories.json").read_text(encoding="utf8")))
+    if FIXES.exists():
+        apply_fixes(FIXES.read_text(encoding="utf8"))
+    for char, edit in EDITS.items():
+        entry = RTK.setdefault(char, ["", [], []])
+        if "parts" in edit:
+            set_parts(char, edit["parts"])
+        if edit.get("story"):
+            entry[1].insert(0, edit["story"])
+    PART_NAMES.clear()
+    for _, _, parts in RTK.values():
+        for glyph, names in parts:
+            PART_NAMES.setdefault(glyph or names[0], {}).update(dict.fromkeys(n for n in names if n[0] != "×"))
 
-PART_NAMES = {}  # every RTK name a part goes by, in any kanji
-for _, _, _parts in RTK.values():
-    for _glyph, _names in _parts:
-        PART_NAMES.setdefault(_glyph or _names[0], {}).update(dict.fromkeys(n for n in _names if n[0] != "×"))
+
+def read_edits():
+    """Your edits from disk. A damaged file is set aside, so the next save can't overwrite it."""
+    if not EDITS_FILE.exists():
+        return
+    try:
+        saved = json.loads(EDITS_FILE.read_text(encoding="utf8"))
+        EDITS.update({char: edit for char, edit in saved.items() if isinstance(edit, dict)})
+    except (ValueError, AttributeError):
+        os.replace(EDITS_FILE, EDITS_FILE.with_suffix(".broken.json"))
+
+
+def save_edit(char, edit):
+    """Store the edit for one kanji ({} = back to the original) and use it right away."""
+    changed = {k: v for k, v in EDITS.items() if k != char} | ({char: edit} if edit else {})
+    USER_FILES.mkdir(exist_ok=True)
+    temporary = EDITS_FILE.with_suffix(".tmp")
+    temporary.write_text(json.dumps(changed, ensure_ascii=False, indent=1), encoding="utf8")
+    os.replace(temporary, EDITS_FILE)
+    EDITS.clear()
+    EDITS.update(changed)
+    load_data()
+
+
+read_edits()
+load_data()
 
 KANJI = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
 
-DEFAULTS = {"width": 460, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "fields": {}}
+DEFAULTS = {"width": 460, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "fields": {}}
 LIMITS = {"width": (200, 2000), "text_size": (10, 30), "stories": (0, 4), "levels": (0, 6)}  # levels 0 = all
 
 STYLE = """<style>
@@ -98,6 +148,10 @@ font-size:var(--f);line-height:1.45;background:#fff;color:#222;border:1px solid 
 #rtk .r{white-space:nowrap;font-size:calc(var(--f)*.73);padding:0 6px;border:1px solid #8888;border-radius:8px}
 #rtk button{all:unset;cursor:pointer;white-space:nowrap;font-size:calc(var(--f)*.8);padding:0 6px;border-radius:4px;opacity:.6}
 #rtk button:hover,#rtk button:focus-visible,#rtk button[aria-expanded=true]{background:#8883;opacity:1}
+#rtk button.g{padding:0;opacity:1}
+#rtk .c{opacity:1;font-size:calc(var(--f)*1.33);padding:1px 4px}
+#rtk .e{float:right;font-size:calc(var(--f)*1.07)}
+#rtk .s.own{border-color:#3fa46a;white-space:pre-line}
 #rtk .s{margin-top:10px;padding:8px 12px;border-left:3px solid #5586cd;border-radius:4px;background:#8882}
 #rtk .ps .s{margin:4px 0 6px;font-size:calc(var(--f)*.9)}
 #rtk .more{margin-top:8px}
@@ -107,6 +161,10 @@ font-size:var(--f);line-height:1.45;background:#fff;color:#222;border:1px solid 
 
 # Clicking must not move keyboard focus into the panel, or Space would press the button instead of showing the answer.
 KEEP_FOCUS = "if (event.target.closest('button,summary')) event.preventDefault()"
+ON_CLICK = (
+    "const hit = event.target.closest('[data-q],[data-edit]');"
+    "if (hit) pycmd(hit.dataset.q ? 'rtk-find:' + hit.dataset.q : 'rtk-edit:' + hit.dataset.edit)"
+)
 
 
 def tree(char, above=()):
@@ -135,8 +193,13 @@ def find_parts(char):
     return top, (radical, [], [])  # not visible in the modern form, e.g. 来 is filed under 人 (from 來)
 
 
-def story_html(stories):
-    return "".join(f'<div class="s">{escape(s)}</div>' for s in stories)
+def story_html(stories, own=None):
+    return "".join(f'<div class="s{" own" if s == own else ""}">{escape(s)}</div>' for s in stories)
+
+
+def glyph_html(glyph):
+    """A part you can click to look it up."""
+    return f'<button type="button" class="g" lang="ja" data-q="{escape(glyph)}" title="Look up">{escape(glyph)}</button>'
 
 
 def toggle(label, target):
@@ -156,12 +219,16 @@ def part_html(node, main_radical, levels=0, depth=1):
     known = {m.strip().lower() for m in meaning.split(",")}
     names = [n for n in names if n.lower() not in known]
     stories = next((RTK[g][1] for g in (glyph, main_form if meaning else glyph) if g in RTK and RTK[g][1]), [])
-    if not meaning and names:
+    part = glyph or node[1][0]
+    if EDITS.get(part, {}).get("names"):
+        meaning, *names = EDITS[part]["names"]
+    elif not meaning and names:
         meaning, names = names[0], names[1:]
+    own_story = next((EDITS[g].get("story") for g in (part, main_form) if g in EDITS), None)
     folded = bool(children) and depth == levels
     below = "".join(part_html(c, main_radical, levels, depth + 1) for c in children)
     return (
-        f'<div{" class=t" if depth == 1 else ""}><div class="p"><span class="g" lang="ja">{escape(glyph)}</span>'
+        f'<div{" class=t" if depth == 1 else ""}><div class="p">{glyph_html(glyph) if glyph else '<span class="g"></span>'}'
         + f'<span class="m">{times and f"<b>{times}</b> "}{escape(meaning)}'
         + (f' <span class="n">· {escape(", ".join(names))}</span>' if names else "")
         + (' <span class="r">main radical</span>' if node is main_radical else "")
@@ -169,7 +236,7 @@ def part_html(node, main_radical, levels=0, depth=1):
         + (toggle("+ parts", "sub") if folded else "")
         + (toggle("story", "ps") if stories else "")
         + "</div>"
-        + (f'<div class="ps" hidden>{story_html(stories[:2])}</div>' if stories else "")
+        + (f'<div class="ps" hidden>{story_html(stories[:2], own_story)}</div>' if stories else "")
         + (f'<div class="sub"{" hidden" if folded else ""}>{below}</div>' if children else "")
         + "</div>"
     )
@@ -187,7 +254,9 @@ def filed_under(parts, node):
 
 
 def names_of(char):
-    """All names without repeats, the RTK keyword first."""
+    """All names without repeats, the RTK keyword first. If you edited the names, exactly those."""
+    if EDITS.get(char, {}).get("names"):
+        return list(EDITS[char]["names"])
     keyword = RTK.get(char, [""])[0]
     meanings = re.split("[,;]", RADICALS.get(char, ("", ""))[1])
     unique = {}
@@ -204,34 +273,46 @@ def other_forms(char):
         if form_main == main and form != char and PART_NAMES.get(form):
             first, *rest = names_of(form)
             rows += (
-                f'<div class="p"><span class="g" lang="ja">{form}</span><span class="m">{escape(first)}'
+                f'<div class="p">{glyph_html(form)}<span class="m">{escape(first)}'
                 + (f' <span class="n">· {escape(", ".join(rest))}</span>' if rest else "")
                 + "</span></div>"
             )
     return f'<div class="t"><span class="n">Other forms</span><div class="sub">{rows}</div></div>' if rows else ""
 
 
+def similar_html(char):
+    from .words import similar  # imports from this file, so not at the top
+
+    chips = " ".join(
+        f'<button type="button" class="c" lang="ja" data-q="{k}">{k}</button><span class="n">{escape((names_of(k) or [""])[0])}</span>'
+        for k in similar(char)
+    )
+    return f'<div class="t"><span class="n">Easy to mix up with</span><br>{chips}</div>' if chips else ""
+
+
 def section(char, config, extra="", is_word=False):
     """One kanji, part or named shape: keyword, parts and stories. Its other forms only if it is the whole word."""
     names = names_of(char) or ["not in RTK"]
-    stories = RTK.get(char, ["", [], []])[1]
-    shown, more = stories[: config["stories"]], stories[config["stories"] :]
+    stories, own = RTK.get(char, ["", [], []])[1], EDITS.get(char, {}).get("story")
+    count = max(config["stories"], 1 if own else 0)  # your own story always shows
+    shown, more = stories[:count], stories[count:]
     parts, main_radical = find_parts(char)
     return (
-        "<section>"
+        f'<section><button type="button" class="e" data-edit="{escape(char)}" title="Edit story, names and parts">✎</button>'
         + (f'<span class="k" lang="ja">{char}</span>' if len(char) == 1 else "")
         + f'<span class="kw">{escape(names[0])}</span>'
         + (f' <span class="n">· {escape(", ".join(names[1:]))}</span>' if names[1:] else "")
         + "".join(part_html(p, main_radical, config["levels"]) for p in parts)
         + filed_under(parts, main_radical)
-        + (other_forms(char) if is_word else "")
-        + story_html(shown)
+        + (other_forms(char) if is_word and config["other_forms"] else "")
+        + story_html(shown, own)
         + (
             f'<details class="more"><summary>{"More stories" if shown else "Stories"} ({len(more)})</summary>'
-            f"{story_html(more)}</details>"
+            f"{story_html(more, own)}</details>"
             if more
             else ""
         )
+        + (similar_html(char) if config["similar"] else "")
         + extra
         + "</section>"
     )
@@ -245,7 +326,7 @@ def panel(word, is_open=True, config=DEFAULTS):
     sections = "".join(section(c, config, is_word=c == word) for c in chars)
     return (
         f'<details id="rtk" class="{config["side"]}" style="--w:{config["width"]}px;--f:{config["text_size"]}px"'
-        f'{" open" if is_open else ""} onmousedown="{KEEP_FOCUS}" ontoggle="pycmd(&quot;rtk:&quot; + this.open)">'
+        f'{" open" if is_open else ""} onmousedown="{KEEP_FOCUS}" onclick="{ON_CLICK}" ontoggle="pycmd(&quot;rtk:&quot; + this.open)">'
         f"<summary>RTK</summary>{sections}</details>"
     )
 
@@ -259,6 +340,8 @@ def settings():
             config[key] = saved[key]
     config["side"] = "left" if saved.get("side") == "left" else "right"
     config["open_only_on_answer"] = saved.get("open_only_on_answer") is True
+    for key in ("other_forms", "similar"):
+        config[key] = saved.get(key) is not False
     fields = saved.get("fields")
     config["fields"] = {k: v for k, v in fields.items() if isinstance(v, str)} if isinstance(fields, dict) else {}
     return config
@@ -285,7 +368,29 @@ def on_card_will_show(text, card, kind):
     return text + STYLE + html if html else text
 
 
+def refresh():
+    """Show an edit at once: in the panel of the card under review and in the search window."""
+    from . import search
+
+    card = mw.reviewer.card if mw.state == "review" else None
+    if card:
+        note, config = card.note(), settings()
+        field = linked_field(card.odid or card.did, note, config["fields"])
+        html = panel(note[field], True, config) if field in note else ""
+        mw.web.eval(f"{{const e = document.getElementById('rtk'); if (e) e.outerHTML = {json.dumps(html)};}}")
+    if search.window:
+        search.window.reload()
+
+
 def on_js_message(handled, message, context):
+    command, _, char = message.partition(":")
+    if command in ("rtk-find", "rtk-edit"):
+        from .edit import show_edit
+        from .search import show_search
+
+        # after this message is done: a window must not open inside the web view's own call
+        QTimer.singleShot(0, lambda: show_search(char) if command == "rtk-find" else show_edit(char))
+        return (True, None)
     if not message.startswith("rtk:"):
         return handled
     if not settings()["open_only_on_answer"]:  # in answer-only mode a click is just a peek
@@ -368,6 +473,12 @@ def show_settings():
     answer_box.setToolTip("When off, the panel stays open or closed the way you last left it.")
     answer_box.setChecked(config["open_only_on_answer"])
     form.addRow(answer_box)
+    forms_box = QCheckBox("Show other forms when the kanji is the whole word (人: 亻 𠆢)")
+    forms_box.setChecked(config["other_forms"])
+    form.addRow(forms_box)
+    similar_box = QCheckBox("Show kanji from my words that are easy to mix up")
+    similar_box.setChecked(config["similar"])
+    form.addRow(similar_box)
     table, field_boxes = field_table(config["fields"])
     form.addRow(table)
     form.addRow(QLabel("Automatic: same as the deck above it, otherwise the field Word, or Kanji if there is no Word."))
@@ -378,9 +489,13 @@ def show_settings():
     if dialog.exec():
         new = {key: box.value() for key, box in numbers.items()}
         new |= {"side": side.currentText().lower(), "open_only_on_answer": answer_box.isChecked()}
+        new |= {"other_forms": forms_box.isChecked(), "similar": similar_box.isChecked()}
         chosen = {deck: box.currentData() for deck, box in field_boxes.items()}
         new["fields"] = {k: v for k, v in (config["fields"] | chosen).items() if v is not None}
         mw.addonManager.writeConfig(__name__, new)
+        from .words import my_words
+
+        my_words.cache_clear()  # the fields may have changed
 
 
 def add_menu():
