@@ -14,11 +14,25 @@ from pathlib import Path
 
 from anki.utils import strip_html
 from aqt import gui_hooks, mw
-from aqt.qt import QAction, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QSpinBox
+from aqt.qt import (
+    QAbstractItemView,
+    QAction,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
+    QHeaderView,
+    QLabel,
+    QSpinBox,
+    QTableWidget,
+    QTableWidgetItem,
+)
 
 WORD_FIELD = "Word"
 KANJI_NOTE = "Kanji - Heisig order (new edition)"
 RADICAL_NOTE = "Kanji Radical English"
+KANJI_FIELDS = {KANJI_NOTE: "Kanji", RADICAL_NOTE: "Radical"}  # here the panel is the answer itself
 LOOKALIKE = {"肉": "月", "匸": "匚"}  # radical -> how it is drawn inside a kanji
 OPEN_KEY = "rtk_overlay_open"  # kept in the Anki profile, so it survives restarts
 RTK = json.loads((Path(__file__).parent / "stories.json").read_text(encoding="utf8"))
@@ -52,9 +66,14 @@ def apply_fixes(text):
 if FIXES.exists():
     apply_fixes(FIXES.read_text(encoding="utf8"))
 
+PART_NAMES = {}  # every RTK name a part goes by, in any kanji
+for _, _, _parts in RTK.values():
+    for _glyph, _names in _parts:
+        PART_NAMES.setdefault(_glyph or _names[0], {}).update(dict.fromkeys(n for n in _names if n[0] != "×"))
+
 KANJI = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
 
-DEFAULTS = {"width": 460, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False}
+DEFAULTS = {"width": 460, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "fields": {}}
 LIMITS = {"width": (200, 2000), "text_size": (10, 30), "stories": (0, 4), "levels": (0, 6)}  # levels 0 = all
 
 STYLE = """<style>
@@ -90,6 +109,8 @@ KEEP_FOCUS = "if (event.target.closest('button,summary')) event.preventDefault()
 
 
 def kanji_notes(chars):
+    if not chars:
+        return {}
     query = f'"note:{KANJI_NOTE}" ({" OR ".join(f"Kanji:{c}" for c in chars)})'
     return {n["Kanji"]: n for n in map(mw.col.get_note, mw.col.find_notes(query))}
 
@@ -192,35 +213,51 @@ def all_stories(char, note):
     return list(unique.values())
 
 
+def names_of(char, note, radicals):
+    """All names without repeats, the RTK keyword first."""
+    keyword = note and strip_html(note["Keyword"]) or RTK.get(char, [""])[0]
+    meanings = re.split("[,;]", radicals.get(char, ("", ""))[1])
+    unique = {}
+    for name in filter(None, (n.strip() for n in [keyword, *PART_NAMES.get(char, ()), *meanings])):
+        unique.setdefault(name.lower(), name)
+    return list(unique.values())
+
+
+def section(char, note, radicals, config, extra=""):
+    """One kanji, part or named shape: keyword, parts and stories."""
+    names = names_of(char, note, radicals) or ["not in RTK"]
+    stories = all_stories(char, note)
+    shown, more = stories[: config["stories"]], stories[config["stories"] :]
+    parts, main_radical = find_parts(char, note, radicals)
+    return (
+        "<section>"
+        + (f'<span class="k" lang="ja">{char}</span>' if len(char) == 1 else "")
+        + f'<span class="kw">{escape(names[0])}</span>'
+        + (f' <span class="n">· {escape(", ".join(names[1:]))}</span>' if names[1:] else "")
+        + "".join(part_html(p, radicals, main_radical, config["levels"]) for p in parts)
+        + filed_under(parts, main_radical, radicals)
+        + story_html(shown)
+        + (
+            f'<details class="more"><summary>{"More stories" if shown else "Stories"} ({len(more)})</summary>'
+            f"{story_html(more)}</details>"
+            if more
+            else ""
+        )
+        + extra
+        + "</section>"
+    )
+
+
 def panel(word, is_open=True, config=DEFAULTS):
     chars = list(dict.fromkeys(KANJI.findall(strip_html(word))))
     if not chars:
         return ""
     notes, radicals = kanji_notes(chars), radical_deck()
-    out = []
-    for c in chars:
-        note = notes.get(c)
-        keyword = note and strip_html(note["Keyword"]) or RTK.get(c, [""])[0]
-        stories = all_stories(c, note)
-        shown, more = stories[: config["stories"]], stories[config["stories"] :]
-        parts, main_radical = find_parts(c, note, radicals)
-        out.append(
-            f'<section><span class="k" lang="ja">{c}</span><span class="kw">{escape(keyword or "not in RTK")}</span>'
-            + "".join(part_html(p, radicals, main_radical, config["levels"]) for p in parts)
-            + filed_under(parts, main_radical, radicals)
-            + story_html(shown)
-            + (
-                f'<details class="more"><summary>{"More stories" if shown else "Stories"} ({len(more)})</summary>'
-                f"{story_html(more)}</details>"
-                if more
-                else ""
-            )
-            + "</section>"
-        )
+    sections = "".join(section(c, notes.get(c), radicals, config) for c in chars)
     return (
         f'<details id="rtk" class="{config["side"]}" style="--w:{config["width"]}px;--f:{config["text_size"]}px"'
         f'{" open" if is_open else ""} onmousedown="{KEEP_FOCUS}" ontoggle="pycmd(&quot;rtk:&quot; + this.open)">'
-        f'<summary>RTK</summary>{"".join(out)}</details>'
+        f"<summary>RTK</summary>{sections}</details>"
     )
 
 
@@ -233,16 +270,29 @@ def settings():
             config[key] = saved[key]
     config["side"] = "left" if saved.get("side") == "left" else "right"
     config["open_only_on_answer"] = saved.get("open_only_on_answer") is True
+    fields = saved.get("fields")
+    config["fields"] = {k: v for k, v in fields.items() if isinstance(v, str)} if isinstance(fields, dict) else {}
     return config
 
 
+def linked_field(deck_id, note_type, fields):
+    """Field chosen in the settings for the deck or its nearest parent ("" = off), else the usual one."""
+    for i in [deck_id, *(d["id"] for d in reversed(mw.col.decks.parents(deck_id)))]:
+        if str(i) in fields:
+            return fields[str(i)]
+    return KANJI_FIELDS.get(note_type, WORD_FIELD)
+
+
 def on_card_will_show(text, card, kind):
-    note = card.note()
-    if WORD_FIELD not in note:
+    note, note_type, config = card.note(), card.note_type()["name"], settings()
+    field = linked_field(card.odid or card.did, note_type, config["fields"])
+    if field not in note:
         return text
-    config = settings()
-    is_open = kind.endswith("Answer") if config["open_only_on_answer"] else mw.pm.profile.get(OPEN_KEY, True)
-    html = panel(note[WORD_FIELD], is_open, config)
+    is_answer = kind.endswith("Answer")
+    is_open = is_answer if config["open_only_on_answer"] else mw.pm.profile.get(OPEN_KEY, True)
+    if note_type in KANJI_FIELDS and not is_answer:
+        is_open = False
+    html = panel(note[field], is_open, config)
     return text + STYLE + html if html else text
 
 
@@ -252,6 +302,49 @@ def on_js_message(handled, message, context):
     if not settings()["open_only_on_answer"]:  # in answer-only mode a click is just a peek
         mw.pm.profile[OPEN_KEY] = message == "rtk:true"
     return (True, None)
+
+
+def deck_fields():
+    """[(deck id, name, [fields of the notes in it and its subdecks])], decks without cards left out."""
+    note_types = {}
+    for deck_id, mid in mw.col.db.all(
+        "select distinct case when c.odid then c.odid else c.did end, n.mid from cards c join notes n on n.id = c.nid"
+    ):
+        for i in [deck_id, *(d["id"] for d in mw.col.decks.parents(deck_id))]:
+            note_types.setdefault(i, {})[mid] = None
+    return [
+        (d.id, d.name, list(dict.fromkeys(f["name"] for mid in note_types[d.id] for f in mw.col.models.get(mid)["flds"])))
+        for d in mw.col.decks.all_names_and_ids()
+        if d.id in note_types
+    ]
+
+
+def field_table(linked):
+    """(table, {deck id: combo box}); a box's data is the field, "" for off or None for automatic."""
+    decks = deck_fields()
+    table, boxes = QTableWidget(len(decks), 2), {}
+    table.setHorizontalHeaderLabels(["Deck", "Field with the kanji"])
+    table.verticalHeader().hide()
+    table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+    table.setColumnWidth(1, 190)
+    table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+    table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+    table.setMinimumSize(520, 260)
+    for row, (deck_id, name, fields) in enumerate(decks):
+        item = QTableWidgetItem("    " * name.count("::") + name.split("::")[-1])
+        item.setToolTip(name)
+        table.setItem(row, 0, item)
+        box = QComboBox()
+        box.wheelEvent = lambda event: event.ignore()  # scroll the list, don't change the field
+        box.addItem("Automatic", None)
+        box.addItem("Off", "")
+        chosen = linked.get(str(deck_id))
+        for field in fields + ([chosen] if chosen and chosen not in fields else []):
+            box.addItem(field, field)
+        box.setCurrentIndex(0 if chosen is None else box.findData(chosen))
+        table.setCellWidget(row, 1, box)
+        boxes[str(deck_id)] = box
+    return table, boxes
 
 
 def show_settings():
@@ -286,6 +379,9 @@ def show_settings():
     answer_box.setToolTip("When off, the panel stays open or closed the way you last left it.")
     answer_box.setChecked(config["open_only_on_answer"])
     form.addRow(answer_box)
+    table, field_boxes = field_table(config["fields"])
+    form.addRow(table)
+    form.addRow(QLabel("Automatic: same as the deck above it, otherwise Word, Kanji or Radical."))
     buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
     buttons.accepted.connect(dialog.accept)
     buttons.rejected.connect(dialog.reject)
@@ -293,10 +389,18 @@ def show_settings():
     if dialog.exec():
         new = {key: box.value() for key, box in numbers.items()}
         new |= {"side": side.currentText().lower(), "open_only_on_answer": answer_box.isChecked()}
+        chosen = {deck: box.currentData() for deck, box in field_boxes.items()}
+        new["fields"] = {k: v for k, v in (config["fields"] | chosen).items() if v is not None}
         mw.addonManager.writeConfig(__name__, new)
 
 
 def add_menu():
+    from .search import show_search  # imports from this file, so not at the top
+
+    search = QAction("RTK search…", mw)
+    search.setShortcut("Ctrl+Shift+K")
+    search.triggered.connect(lambda: show_search())
+    mw.form.menuTools.addAction(search)
     action = QAction("RTK Overlay settings…", mw)
     action.triggered.connect(lambda: show_settings())
     mw.form.menuTools.addAction(action)
