@@ -1,0 +1,8 @@
+# Your corrections to the RTK panel. One kanji (or part) per line, parts separated by spaces.
+# Restart Anki after saving. A fix to a part applies everywhere that part is used.
+#
+#   亡 = 亠 𠃊
+#   林 = 木×2
+#
+# Only list the direct parts; parts of parts are filled in automatically.
+
