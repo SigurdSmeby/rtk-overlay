@@ -20,13 +20,13 @@ from . import (
     RADICALS,
     RTK,
     STYLE,
+    icon,
     names_of,
     parts_text,
     refresh,
     save_edit,
     section,
     settings,
-    symbol,
     tree,
 )
 from .words import my_words
@@ -125,7 +125,7 @@ class Index:
         """Clickable kanji; the ones in none of your words are dimmed."""
         return "".join(
             f'<button type="button" class="c{"" if self.word_count.get(p) else " o"}" lang="ja" data-do="find:{escape(p)}" title="{escape(", ".join(self.names.get(p, [])))}"'
-            f">{escape(symbol(p) or p)}</button>"
+            f">{icon(p) or escape(p)}</button>"
             for p in parts
         )
 

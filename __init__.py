@@ -8,6 +8,8 @@ radical {kanji: its main radical}; also {kanji: [keywords from other RTK edition
 spelled {kanji: [other ways the stories write the keyword]}, only used to color it;
 written {name of a part: [other ways the stories write it]}, e.g. spiderman: spider-man;
 second {part: the other name the stories use most, or their main character for it}, e.g. 言: Socrates.
+shapes.json: {first RTK name of a shape without a character: its drawing, an <svg>}, filled ones from glyphwiki.org (free to use),
+ones with a stroke cut from KanjiVG kanji (CC BY-SA 3.0).
 Sources: structure from github.com/gabor-kovacs/the-kanji-map (built on KanjiVG, CC BY-SA 3.0), checked by
 stroke count and completed by hand; names and stories from github.com/hochanh/rtk-search.
 """
@@ -47,6 +49,7 @@ RTK = {}  # filled by load_data()
 _info = json.loads((Path(__file__).parent / "radicals.json").read_text(encoding="utf8"))
 RADICALS, MAIN_RADICAL, ALSO, SPELLED = (_info[k] for k in ("forms", "radical", "also", "spelled"))
 WRITTEN, SECOND = _info["written"], _info["second"]
+SHAPES = json.loads((Path(__file__).parent / "shapes.json").read_text(encoding="utf8"))
 COLORS = ("main", "part", "")  # in a story: its main name, a name of one of its parts, no color
 TOO_COMMON = set("of in by if so from to i my you some have be leave past down far air".split())  # part names never colored
 
@@ -225,6 +228,8 @@ font-size:var(--f);line-height:1.45;background:#fff;color:#222;border:1px solid 
 #rtk .sub .g{font-size:calc(var(--f)*1.07);min-width:20px}
 #rtk .t{margin-top:6px}
 #rtk .g{font-size:calc(var(--f)*1.33);min-width:24px;text-align:center}
+#rtk .i{width:1em;height:1em;vertical-align:-.12em;fill:currentColor}
+#rtk .i path:not([stroke]){stroke:currentColor;stroke-width:6}
 #rtk .n{opacity:.65}
 #rtk .r{white-space:nowrap;font-size:calc(var(--f)*.73);padding:0 6px;border:1px solid #8888;border-radius:8px}
 #rtk button{all:unset;cursor:pointer;white-space:nowrap;font-size:calc(var(--f)*.8);padding:0 6px;border-radius:4px;opacity:.6}
@@ -330,10 +335,15 @@ def symbol(part):
     return EDITS.get(part, {}).get("symbol") or (part if len(part) == 1 else "")
 
 
+def icon(part):
+    """HTML for what stands in the symbol's place: the character, else the drawing; "" if it has neither."""
+    return escape(symbol(part)) or SHAPES.get(part, "")
+
+
 def glyph_html(glyph, kind="g"):
     """A part (g) or the main kanji (k) that you can click to look it up."""
-    shown = glyph if kind == "k" and KANJI.fullmatch(glyph) else symbol(glyph)
-    return f'<button type="button" class="{kind}" lang="ja" data-do="find:{escape(glyph)}" title="Look up">{escape(shown)}</button>'
+    shown = escape(glyph) if kind == "k" and KANJI.fullmatch(glyph) else icon(glyph)
+    return f'<button type="button" class="{kind}" lang="ja" data-do="find:{escape(glyph)}" title="Look up">{shown}</button>'
 
 
 def toggle(label, target):
@@ -444,7 +454,7 @@ def part_html(node, main_radical, levels=0, depth=1, parent=None):
     folded = bool(children) and depth == levels
     below = "".join(part_html(c, main_radical, levels, depth + 1, parent and part) for c in children)
     return (
-        f'<div{" class=t" if depth == 1 else ""}><div class="p">{glyph_html(part) if symbol(part) and not parent else f'<span class="g{" dev" if dev else ""}" lang="ja"{dev}>{escape(symbol(part) or "?" * bool(parent))}</span>'}'
+        f'<div{" class=t" if depth == 1 else ""}><div class="p">{glyph_html(part) if icon(part) and not parent else f'<span class="g{" dev" if dev else ""}" lang="ja"{dev}>{icon(part) or "?" * bool(parent)}</span>'}'
         + f'<span class="m">{times and f"<b>{times}</b> "}{names_html(white, gray, dev=parent and part)}'
         + (' <span class="r">main radical</span>' if node is main_radical else "")
         + "</span>"
@@ -513,7 +523,7 @@ def section(char, config, extra="", is_word=False, top=""):
     parent = char if config["dev_mode"] and config["dev_view"] else None
     return (
         f'<section><button type="button" class="e" data-do="edit:{escape(char)}" title="Edit story, names and parts">✎</button>'
-        + (glyph_html(char, "k") if symbol(char) else "")
+        + (glyph_html(char, "k") if icon(char) else "")
         + names_html(*white_and_gray(char, names), "kw", dev=parent and char)
         + top
         + "".join(part_html(p, main_radical, config["levels"], parent=parent) for p in parts)
