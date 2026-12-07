@@ -1,10 +1,10 @@
 # RTK Overlay
 
-An Anki add-on for learning Japanese. It shows a panel beside your card that explains every kanji in the word: its name, what it is made of, and stories to remember it by.
+An Anki add-on for learning Japanese. It shows a panel beside your card that explains every kanji in the word: its name, what it is made of, and stories to remember it by. It also shows how common the word and its kanji are.
 
 ![A card for 朝 with the panel beside it](images/panel.png)
 
-The names come from *Remembering the Kanji* (RTK). All kanji data is in the add-on, so it works offline. Your decks are only read, never changed.
+The names come from *Remembering the Kanji* (RTK). All data is in the add-on, so it works offline. Your decks are only read, never changed.
 
 ## Install
 
@@ -29,11 +29,13 @@ The panel shows up by itself on cards with a field named `Word`, or `Kanji` if t
 
 From top to bottom you see:
 
-- **The word and its readings**, with how common each one is. #1 is the most common.
-- **The kanji and its names.** White names are the main ones, gray names are extra.
+- **The word and its readings**, with [how common](#how-common-a-word-is) each one is.
+- **The kanji and its names**, with how common the kanji is. White names are the main ones, gray names are extra.
 - **Its parts**, and the parts inside those. Parts that have no character of their own, like "mist" in 朝, are shown as a drawing.
 - **Stories.** The kanji's own name is orange and the names of its parts are blue.
 - **Easy to mix up with:** kanji from your own words that look similar.
+
+A word with only kana, like すみません, just shows the word.
 
 <img src="images/similar.png" alt="The panel for 待 with kanji that are easy to mix up" width="380">
 
@@ -46,6 +48,20 @@ From top to bottom you see:
 | **More stories** | see the rest |
 | **✎** | write your own story, or change names and parts |
 
+## How common a word is
+
+The number is the place in a frequency list, so #1 is the most common. The color and text give a quick rating:
+
+| Rating | Word | Kanji |
+|---|---|---|
+| very common | #1 to #2000 | #1 to #500 |
+| common | to #6000 | to #1000 |
+| less common | to #15000 | to #2000 |
+| rare | to #40000 | to #3000 |
+| very rare | the rest | the rest |
+
+For words you can choose between two lists in the [settings](#settings): **Global**, or **Anime** if that is what you mostly watch. The lists come from [jiten.moe](https://jiten.moe/frequency-dictionaries).
+
 ## Search
 
 Open it with **Ctrl+Shift+K** or **Tools > RTK search…**
@@ -56,7 +72,7 @@ You can type:
 - a kanji or part: `解` or `氵`
 - a name in English: `water` or `temple`
 
-The results show the kanji, which other kanji use it, and your own words with it. A word also finds up to five exact matches from the word list that you have no card for. Click anything to look that up, and **Back** to return.
+The results show the kanji, which other kanji use it, and your own words with it and how common they are. If you type a Japanese word, you also get up to five words from the frequency list that you have no card for. They must be written or read exactly like what you typed. Click anything to look that up, and **Back** to return.
 
 <img src="images/search.png" alt="The search window with 寺: its parts, a story, similar kanji, kanji that use it and words with it" width="480">
 
@@ -97,16 +113,32 @@ Open them with **Tools > RTK Overlay settings…**
 
 ![The settings window](images/settings.png)
 
-- **Panel width, text size and side:** how the panel looks.
+**Panel**
+
+- **Width, text size and side:** how the panel looks.
+- **Open on the answer, close for the next word:** use this if the panel gives away too much on the question side.
+
+**Kanji**
+
 - **Stories shown:** how many you see before "More stories".
 - **Levels of parts:** "All" shows everything. With 1 you only see the direct parts, and **+ parts** opens the rest.
-- **Open on the answer, close for the next word:** use this if the panel gives away too much on the question side.
-- **Frequency:** how common each kanji and the word are. 1 is the most common. The numbers come from the Global, Anime and Kanji lists on [jiten.moe](https://jiten.moe/frequency-dictionaries). For words you can choose between the Global and the Anime list. You can also show it on parts that are also kanji, like 力 in 勝, and move the word from the top of the panel to its own box below.
+- **Other forms** and **easy to mix up:** turn these lists on or off.
+
+**Frequency**
+
+- **Each kanji, parts and the word:** choose where you want to see how common something is. Parts only get a number if they are also kanji, like 力 in 勝.
+- **Separate box:** moves the word from the top of the panel to its own box below. Click **Word** to open or close that box.
+- **Word list:** Global or Anime.
+
+**Decks**
+
 - **Field with the kanji:** which field to use for each deck, or **Off** to hide the panel there.
+
+**Dev mode** is explained [above](#dev-mode).
 
 ## If something is wrong
 
-- **No panel on a card:** check in the settings that the deck uses the right field, and that the field contains kanji.
+- **No panel on a card:** check in the settings that the deck uses the right field.
 - **The panel is only a small "RTK" button:** it is closed. Click it to open it.
 - **Some characters are empty boxes:** your computer has no font for them. Install [Noto Sans CJK JP](https://github.com/notofonts/noto-cjk).
 
