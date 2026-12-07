@@ -240,7 +240,7 @@ font-size:var(--f);line-height:1.45;background:#fff;color:#222;border:1px solid 
 #rtk .part{color:#1a6ca3}
 .nightMode #rtk .main{color:#f5b04c}
 .nightMode #rtk .part{color:#85c8f2}
-#rtk .s.fav{border-color:#29b6f6;background:#29b6f62e}
+#rtk .s.fav{border-color:#f2c230}
 #rtk .s[data-do],#rtk .s [data-do]{cursor:pointer}
 #rtk .s [data-do]:hover{outline:1px dashed #c77dff}
 #rtk button.x{color:#c0392b;opacity:1}
