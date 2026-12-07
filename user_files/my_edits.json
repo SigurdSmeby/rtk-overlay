@@ -9,5 +9,18 @@
   "shades": {
    "noon": "white"
   }
+ },
+ "关": {
+  "parts": "丷 天"
+ },
+ "向": {
+  "parts": "丶 冋"
+ },
+ "冋": {
+  "shades": {
+   "helmet": "white",
+   "alien": "gray",
+   "hood": "white"
+  }
  }
 }
