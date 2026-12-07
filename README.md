@@ -125,4 +125,4 @@ Open them with **Tools > RTK Overlay settings…**
 - Names and stories: [rtk-search](https://github.com/hochanh/rtk-search)
 - Drawings: [GlyphWiki](https://glyphwiki.org) and strokes from KanjiVG (CC BY-SA 3.0)
 
-*Remembering the Kanji* is by James W. Heisig. The stories were written by other learners, and some are crude. They are used with permission.
+*Remembering the Kanji* is by James W. Heisig. The stories were written by other learners, and some are crude.
