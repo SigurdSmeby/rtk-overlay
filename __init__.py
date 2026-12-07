@@ -575,17 +575,21 @@ SWAP = """(box, put) => {
 }"""
 
 
-def refresh():
-    """Show an edit at once: in the panel of the card under review and in the search window."""
+def refresh(keep_folds=True):
+    """Show an edit or new settings at once: in the panel of the card under review and in the search window.
+
+    An open panel stays open and a closed one closed, so the question side never gives the answer away.
+    """
     from . import search
 
     card = mw.reviewer.card if mw.state == "review" else None
     if card:
         note, config = card.note(), settings()
         field = linked_field(card.odid or card.did, note, config["fields"])
-        html = panel(note[field], True, config) if field in note else ""
+        html = panel(note[field], False, config) if field in note else ""
         box = "document.getElementById('rtk')"
-        mw.web.eval(f"if ({box}) ({SWAP})(() => {box}, () => {{ {box}.outerHTML = {json.dumps(html)}; }})" if html else "")
+        put = f"() => {{ const open = {box}.open; {box}.outerHTML = {json.dumps(html)}; {box}.open = open; }}"
+        mw.web.eval(f"if ({box}) " + (f"({SWAP})(() => {box}, {put})" if keep_folds else f"({put})()") if html else "")
     if search.window:
         search.window.reload()
 
@@ -721,6 +725,7 @@ def show_settings():
         from .words import my_words
 
         my_words.cache_clear()  # the fields may have changed
+        refresh(keep_folds=False)  # the old folds would hide a new number of levels
 
 
 def add_menu():

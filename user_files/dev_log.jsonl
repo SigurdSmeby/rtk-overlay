@@ -10,3 +10,15 @@
 {"time": "2026-12-07 07:12:55", "kanji": "", "action": "all edits above were tests and have been reverted: 試, 誘"}
 {"time": "2026-12-07 07:17:42", "kanji": "言", "action": "show 言 as a (clicked in 誘)", "symbol": {"before": "", "after": "a"}}
 {"time": "2026-12-07 07:23:43", "kanji": "言", "action": "test reverted: 言 is shown as 言 again", "symbol": {"before": "a", "after": ""}}
+{"time": "2026-12-07 08:03:24", "kanji": "秀", "action": "name excel: white -> gray", "shades": {"before": "", "after": {"excel": "gray"}}}
+{"time": "2026-12-07 08:03:34", "kanji": "秀", "action": "name excel: gray -> white", "shades": {"before": {"excel": "gray"}, "after": {"excel": "white"}}}
+{"time": "2026-12-07 08:03:36", "kanji": "秀", "action": "name excel: white -> gray", "shades": {"before": {"excel": "white"}, "after": {"excel": "gray"}}}
+{"time": "2026-12-07 08:03:37", "kanji": "秀", "action": "name excel: gray -> white", "shades": {"before": {"excel": "gray"}, "after": {"excel": "white"}}}
+{"time": "2026-12-07 08:03:47", "kanji": "禾", "action": "name two-branch tree: white -> gray", "shades": {"before": "", "after": {"two-branch tree": "gray"}}}
+{"time": "2026-12-07 08:03:49", "kanji": "禾", "action": "name two-branch tree: gray -> white", "shades": {"before": {"two-branch tree": "gray"}, "after": {"two-branch tree": "white"}}}
+{"time": "2026-12-07 08:03:51", "kanji": "禾", "action": "revert", "shades": {"before": {"two-branch tree": "white"}, "after": ""}}
+{"time": "2026-12-07 08:03:52", "kanji": "秀", "action": "revert", "shades": {"before": {"excel": "white"}, "after": ""}}
+{"time": "2026-12-07 08:04:09", "kanji": "誘", "action": "color using: none -> main", "colors": {"before": "", "after": {"using": "main"}}}
+{"time": "2026-12-07 08:04:10", "kanji": "誘", "action": "color using: main -> part", "colors": {"before": {"using": "main"}, "after": {"using": "part"}}}
+{"time": "2026-12-07 08:04:11", "kanji": "誘", "action": "color using: part -> none", "colors": {"before": {"using": "part"}, "after": {"using": ""}}}
+{"time": "2026-12-07 08:04:15", "kanji": "誘", "action": "revert", "colors": {"before": {"using": ""}, "after": ""}}
