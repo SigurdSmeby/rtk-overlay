@@ -2,7 +2,7 @@
 
 Never run these on your real Anki folder: some of them write files. Make a test folder with
 
-- `addons21/rtk_overlay`: a copy of this add-on, without `my_edits.json` and `dev_log.jsonl`
+- `addons21/rtk_overlay`: a copy of this add-on, without `my_edits.json`, `my_stories.json` and `dev_log.jsonl`
 - `User 1/collection.anki2`: a copy of your collection
 
 Then, with Python 3.13, from the add-on folder (not `tools`):

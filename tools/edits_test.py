@@ -1,7 +1,7 @@
 # Run against the test copy only: it writes and removes user_files/my_edits.json
 import sys,importlib,json
 src=open(sys.argv[4]).read(); exec(src[:src.index("R=m.RADICALS")])
-assert "/scratchpad/" in m.__file__ and not m.EDITS_FILE.exists()
+assert "/scratchpad/" in m.__file__ and not m.EDITS_FILE.exists() and not m.STORIES_FILE.exists()
 D=m.DEFAULTS; P_=lambda k,**c:m.panel(k,True,{**D,**c}); parts=lambda k:[g or n[0] for g,n,_ in m.tree(k)]
 base=json.dumps(m.RTK,sort_keys=True)
 try:
@@ -46,11 +46,15 @@ try:
     m.save_edit("key",{"symbol":"ユ"}); assert ">ユ</button>" in P_("候") and m.parts_text("候")=="亻 丨 key 矢"; m.save_edit("key",{}); print("colors and symbols")
     assert not m.LOG_FILE.exists(); mw.addonManager.getConfig=lambda n:{"dev_mode":True}; m.save_edit("禾",{"parts":"ハ 木"},"replace 丿 with ハ"); line=json.loads(m.LOG_FILE.read_text()); assert line["parts"]=={"before":"丿 木","after":"ハ 木"}; m.save_edit("禾",{}); m.LOG_FILE.unlink(); mw.addonManager.getConfig=lambda n:{}; print("log only in dev mode")
     m.EDITS_FILE.write_text("{broken"); m=importlib.reload(m); assert not m.EDITS and not m.EDITS_FILE.exists() and m.EDITS_FILE.with_suffix(".broken.json").read_text()=="{broken"; print("damaged file kept aside")
+    read=lambda f:json.loads(f.read_text()); old={"角":{"story":"MINE","parts":"⺈ 月"},"誘":{"favorites":["X"]}}; m.EDITS_FILE.write_text(json.dumps(old)); m=importlib.reload(m)
+    for _ in range(2): assert m.EDITS==old and read(m.EDITS_FILE)=={"角":{"parts":"⺈ 月"}} and read(m.STORIES_FILE)=={"角":{"story":"MINE"},"誘":{"favorites":["X"]}}; m=importlib.reload(m)
+    mw.addonManager.getConfig=lambda n:{"dev_mode":True}; m.save_edit("誘",{"story":"SECRET"}); assert not m.LOG_FILE.exists(); mw.addonManager.getConfig=lambda n:{}
+    m.save_edit("誘",{}); m.save_edit("角",{}); assert read(m.STORIES_FILE)==read(m.EDITS_FILE)=={}; print("stories and favorites in their own file, never logged")
     assert "Other forms" in P_("人") and "Other forms" not in P_("人",other_forms=False)
     assert "mix up" in P_("悩") and "mix up" not in P_("悩",similar=False)
     cfg={"other_forms":False,"similar":False}; mw.addonManager.getConfig=lambda n:cfg; assert not m.settings()["similar"] and not m.settings()["other_forms"]
     print("PASS edits")
 finally:
-    for f in m.EDITS_FILE.parent.glob("my_edits*"): f.unlink()
+    for f in m.EDITS_FILE.parent.glob("my_*"): f.unlink()
 open(sys.argv[5],"w").write('<!doctype html><meta charset=utf8><body class=nightMode style="background:#222;color:#eee;font-family:sans-serif">'+m.STYLE+(m.EDITS.update({"待":{"story":"I WAIT in LINE at the Buddhist TEMPLE. The line never moves."}}) or m.load_data() or P_("待")))
 mw.col.close()
