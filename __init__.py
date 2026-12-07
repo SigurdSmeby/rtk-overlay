@@ -31,6 +31,8 @@ from aqt.qt import (
     QDialog,
     QDialogButtonBox,
     QFormLayout,
+    QGridLayout,
+    QGroupBox,
     QHeaderView,
     QLabel,
     QSpinBox,
@@ -40,7 +42,7 @@ from aqt.qt import (
 )
 from aqt.utils import askUser
 
-from .frequency import kanji_tag, word_box
+from .frequency import kanji_tag, word_rows
 
 AUTOMATIC_FIELDS = ("Word", "Kanji")  # the first one a note has
 ANSWER_FIELDS = ("Kanji", "Radical")  # here the panel is the answer itself
@@ -227,7 +229,7 @@ def color_of(char, hit):
 
 KANJI = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
 
-DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "frequency": True, "dev_mode": False, "dev_view": True, "fields": {}}
+DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "kanji_frequency": True, "part_frequency": False, "word_frequency": True, "word_box": False, "dev_mode": False, "dev_view": True, "fields": {}}
 LIMITS = {"width": (200, 2000), "width_min": (150, 2000), "width_percent": (10, 100), "text_size": (10, 30), "stories": (0, 4), "levels": (0, 6)}  # levels 0 = all
 
 STYLE = """<style>
@@ -256,7 +258,8 @@ font-size:var(--f);line-height:1.45;background:#fff;color:#222;border:1px solid 
 #rtk .i path:not([stroke]){stroke:currentColor;stroke-width:6}
 :is(#rtk,#rtk-word) .n{opacity:.65}
 :is(#rtk,#rtk-word) .r{white-space:nowrap;font-size:calc(var(--f)*.73);padding:0 6px;border:1px solid #8888;border-radius:8px}
-#rtk-word section{padding:6px 0;gap:14px}
+#rtk-word section{padding:6px 0}
+:is(#rtk,#rtk-word) .fw{gap:14px}
 :is(#rtk,#rtk-word) .f0{border-color:#2e9e5b}
 :is(#rtk,#rtk-word) .f1{border-color:#3b8fd0}
 :is(#rtk,#rtk-word) .f2{border-color:#d19a1c}
@@ -469,7 +472,7 @@ def add_button(char):
     return f'<button type="button" data-do="part:{escape(char)}&#9;" title="Add a part to {escape(char)}">+ part</button>'
 
 
-def part_html(node, main_radical, levels=0, depth=1, parent=None):
+def part_html(node, main_radical, config=DEFAULTS, depth=1, parent=None):
     """One part with its own parts below it. With a parent (dev mode) a click changes the part."""
     glyph, names, children = node
     times = next((n for n in names if n.startswith("×")), "")  # 林 = 木 ×2
@@ -480,12 +483,14 @@ def part_html(node, main_radical, levels=0, depth=1, parent=None):
     white, gray = row_names(glyph, node[1])
     own_story = EDITS.get(source, {}).get("story")
     dev = f' data-do="part:{escape(parent)}&#9;{escape(part)}" title="Change this part of {escape(parent)}"' if parent else ""
-    folded = bool(children) and depth == levels
-    below = "".join(part_html(c, main_radical, levels, depth + 1, parent and part) for c in children)
+    is_kanji = main_form == glyph and bool(RTK.get(glyph, [""])[0])  # 亻 is only a form of 人
+    folded = bool(children) and depth == config["levels"]
+    below = "".join(part_html(c, main_radical, config, depth + 1, parent and part) for c in children)
     return (
         f'<div{" class=t" if depth == 1 else ""}><div class="p">{glyph_html(part) if icon(part) and not parent else f'<span class="g{" dev" if dev else ""}" lang="ja"{dev}>{icon(part) or "?" * bool(parent)}</span>'}'
         + f'<span class="m">{times and f"<b>{times}</b> "}{names_html(white, gray, dev=parent and part)}'
         + (' <span class="r">main radical</span>' if node is main_radical else "")
+        + (kanji_tag(glyph, short=True) if is_kanji and config["part_frequency"] else "")
         + "</span>"
         + (revert_button(part) + add_button(part) if parent else "")
         + (toggle("+ parts", "sub") if folded else "")
@@ -554,9 +559,9 @@ def section(char, config, extra="", is_word=False, top=""):
         f'<section><button type="button" class="e" data-do="edit:{escape(char)}" title="Edit story, names and parts">✎</button>'
         + (glyph_html(char, "k") if icon(char) else "")
         + names_html(*white_and_gray(char, names), "kw", dev=parent and char)
-        + (kanji_tag(char) if config["frequency"] else "")
+        + (kanji_tag(char) if config["kanji_frequency"] else "")
         + top
-        + "".join(part_html(p, main_radical, config["levels"], parent=parent) for p in parts)
+        + "".join(part_html(p, main_radical, config, parent=parent) for p in parts)
         + (add_button(char) + revert_button(char) if parent else "")
         + filed_under(parts, main_radical)
         + (other_forms(char) if is_word and config["other_forms"] else "")
@@ -574,21 +579,23 @@ def section(char, config, extra="", is_word=False, top=""):
 
 
 def panel(word, is_open=True, config=DEFAULTS):
-    """The panel with the box for the word's frequency under it, which only shows while the panel is open."""
+    """The panel, with how common the word is at the top or in its own box below, which only shows while the panel is open."""
     word = re.sub(r"\[.*?\]", "", strip_html(word)).strip()  # Migaku: 二人[ふたり;a]
-    kanji = kanji_panel(word, is_open, config)
-    box = word_box(word) if config["frequency"] and (kanji or is_open) else ""  # a word in kana has no panel to open
+    rows = word_rows(word) if config["word_frequency"] else ""
+    separate = config["word_box"]
+    kanji = kanji_panel(word, is_open, config, "" if separate else rows)
+    box = f'<div id="rtk-word">{rows}</div>' if separate and rows and (kanji or is_open) else ""  # a word in kana has no panel to open
     style = f'--w:{config["width"]}px;--min:{config["width_min"]}px;--pct:{config["width_percent"]}vw;--f:{config["text_size"]}px'
     return f'<div id="rtk-side" class="{config["side"]}" style="{style}">{kanji}{box}</div>' if kanji or box else ""
 
 
-def kanji_panel(word, is_open, config):
+def kanji_panel(word, is_open, config, first):
     chars = list(dict.fromkeys(KANJI.findall(word)))
-    if not chars:
+    if not chars and not first:
         return ""
     count = len(changed()) if config["dev_mode"] and config["dev_view"] else 0
     undo = f'<button type="button" class="x" data-do="revertall:">Revert all changes ({count})</button>' if count else ""
-    sections = undo + "".join(section(c, config, is_word=c == word) for c in chars)
+    sections = undo + first + "".join(section(c, config, is_word=c == word) for c in chars)
     view = "on" if config["dev_view"] else "off"
     tip = "Switch between the dev view and the normal view"
     toggle = f' <button type="button" data-do="devview:" title="{tip}">dev: {view}</button>' if config["dev_mode"] else ""
@@ -611,8 +618,8 @@ def settings():
     config["open_only_on_answer"] = saved.get("open_only_on_answer") is True
     config["dev_mode"] = saved.get("dev_mode") is True
     config["dev_view"] = mw.pm.profile.get(DEV_KEY, True)
-    for key in ("other_forms", "similar", "frequency"):
-        config[key] = saved.get(key) is not False
+    for key in ("other_forms", "similar", "kanji_frequency", "part_frequency", "word_frequency", "word_box"):
+        config[key] = saved[key] if type(saved.get(key)) is bool else DEFAULTS[key]
     fields = saved.get("fields")
     config["fields"] = {k: v for k, v in fields.items() if isinstance(v, str)} if isinstance(fields, dict) else {}
     return config
@@ -665,10 +672,10 @@ def refresh(keep_folds=True):
     if card:
         note, config = card.note(), settings()
         field = linked_field(card.odid or card.did, note, config["fields"])
-        html = panel(note[field], False, config) if field in note else ""
+        html = panel(note[field], True, config) if field in note else ""
         box, side = "document.getElementById('rtk')", "document.getElementById('rtk-side')"
-        put = f"() => {{ const open = {box}.open; {side}.outerHTML = {json.dumps(html)}; {box}.open = open; }}"
-        mw.web.eval(f"if ({box}) " + (f"({SWAP})(() => {box}, {put})" if keep_folds else f"({put})()") if html else "")
+        put = f"() => {{ const open = !{box} || {box}.open; {side}.outerHTML = {json.dumps(html)}; if ({box}) {box}.open = open; }}"
+        mw.web.eval(f"if ({box}) ({SWAP})(() => {box}, {put})" if keep_folds else f"if ({side}) ({put})()")
     if search.window:
         search.window.reload()
 
@@ -754,9 +761,17 @@ def show_settings():
     config = settings()
     dialog = QDialog(mw)
     dialog.setWindowTitle("RTK Overlay settings")
-    form = QFormLayout(dialog)
+    grid = QGridLayout(dialog)
 
-    def number(label, key, suffix="", step=1):
+    def group(title, *place):
+        box = QGroupBox(title)
+        grid.addWidget(box, *place)
+        return QFormLayout(box)
+
+    look, content = group("Panel", 0, 0), group("Kanji", 1, 0)
+    frequency, decks, dev = group("Frequency", 0, 1), group("Decks", 1, 1, 2, 1), group("Dev mode", 2, 0)
+
+    def number(form, label, key, suffix="", step=1):
         box = QSpinBox()
         box.setObjectName(key)
         box.setRange(*LIMITS[key])
@@ -766,48 +781,52 @@ def show_settings():
         form.addRow(label, box)
         return box
 
+    def check(form, label, key, tip=""):
+        box = QCheckBox(label)
+        box.setObjectName(key)
+        box.setToolTip(tip)
+        box.setChecked(config[key])
+        form.addRow(box)
+        return box
+
     numbers = {
-        "width_percent": number("Panel width:", "width_percent", " % of the window"),
-        "width_min": number("But at least:", "width_min", " px", 20),
-        "width": number("And at most:", "width", " px", 20),
-        "text_size": number("Text size:", "text_size", " px"),
-        "stories": number("Stories shown:", "stories"),
-        "levels": number("Levels of parts:", "levels"),
+        "width_percent": number(look, "Width:", "width_percent", " % of the window"),
+        "width_min": number(look, "But at least:", "width_min", " px", 20),
+        "width": number(look, "And at most:", "width", " px", 20),
+        "text_size": number(look, "Text size:", "text_size", " px"),
+        "stories": number(content, "Stories shown:", "stories"),
+        "levels": number(content, "Levels of parts:", "levels"),
     }
     numbers["levels"].setSpecialValueText("All")
     numbers["levels"].setToolTip("1 shows only the direct parts. Deeper parts open with the + parts button.")
     side = QComboBox()
     side.addItems(["Right", "Left"])
     side.setCurrentText(config["side"].title())
-    form.addRow("Side:", side)
-    answer_box = QCheckBox("Open on the answer, close for the next word")
-    answer_box.setToolTip("When off, the panel stays open or closed the way you last left it.")
-    answer_box.setChecked(config["open_only_on_answer"])
-    form.addRow(answer_box)
-    forms_box = QCheckBox("Show other forms when the kanji is the whole word (人: 亻 𠆢)")
-    forms_box.setChecked(config["other_forms"])
-    form.addRow(forms_box)
-    similar_box = QCheckBox("Show kanji from my words that are easy to mix up")
-    similar_box.setChecked(config["similar"])
-    form.addRow(similar_box)
-    frequency_box = QCheckBox("Show how common the word and its kanji are")
-    frequency_box.setChecked(config["frequency"])
-    form.addRow(frequency_box)
-    dev_box = QCheckBox("Dev mode: click a part to change it, and log every change")
-    dev_box.setToolTip(f"The log is {LOG_FILE}")
-    dev_box.setChecked(config["dev_mode"])
-    form.addRow(dev_box)
+    look.addRow("Side:", side)
+    checks = {
+        "open_only_on_answer": check(
+            look, "Open on the answer, close for the next word", "open_only_on_answer", "When off, the panel stays open or closed the way you last left it."
+        ),
+        "other_forms": check(content, "Show other forms when the kanji is the whole word (人: 亻 𠆢)", "other_forms"),
+        "similar": check(content, "Show kanji from my words that are easy to mix up", "similar"),
+        "kanji_frequency": check(frequency, "Show how common each kanji is", "kanji_frequency"),
+        "part_frequency": check(frequency, "Also on parts that are kanji themselves", "part_frequency", "Only the number, to save space."),
+        "word_frequency": check(frequency, "Show how common the word is", "word_frequency", "At the top of the panel, for each reading."),
+        "word_box": check(frequency, "Show the word in a separate box under the panel", "word_box"),
+        "dev_mode": check(dev, "Click a part to change it, and log every change", "dev_mode", f"The log is {LOG_FILE}"),
+    }
+    checks["word_box"].setEnabled(config["word_frequency"])
+    checks["word_frequency"].toggled.connect(checks["word_box"].setEnabled)
     table, field_boxes = field_table(config["fields"])
-    form.addRow(table)
-    form.addRow(QLabel("Automatic: same as the deck above it, otherwise the field Word, or Kanji if there is no Word."))
+    decks.addRow(table)
+    decks.addRow(QLabel("Automatic: same as the deck above it, otherwise the field Word, or Kanji if there is no Word.", wordWrap=True))
     buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
     buttons.accepted.connect(dialog.accept)
     buttons.rejected.connect(dialog.reject)
-    form.addRow(buttons)
+    grid.addWidget(buttons, 3, 0, 1, 2)
     if dialog.exec():
         new = {key: box.value() for key, box in numbers.items()}
-        new |= {"side": side.currentText().lower(), "open_only_on_answer": answer_box.isChecked()}
-        new |= {"other_forms": forms_box.isChecked(), "similar": similar_box.isChecked(), "frequency": frequency_box.isChecked(), "dev_mode": dev_box.isChecked()}
+        new |= {"side": side.currentText().lower()} | {key: box.isChecked() for key, box in checks.items()}
         chosen = {deck: box.currentData() for deck, box in field_boxes.items()}
         new["fields"] = {k: v for k, v in (config["fields"] | chosen).items() if v is not None}
         mw.addonManager.writeConfig(__name__, new)

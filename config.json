@@ -1,1 +1,1 @@
-{"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": false, "other_forms": true, "similar": true, "frequency": true, "dev_mode": false, "fields": {}}
+{"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": false, "other_forms": true, "similar": true, "kanji_frequency": true, "part_frequency": false, "word_frequency": true, "word_box": false, "dev_mode": false, "fields": {}}

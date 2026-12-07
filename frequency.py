@@ -24,14 +24,14 @@ def kanji_ranks():
     return {kanji: int(rank) for kanji, rank in (line.split(",") for line in lines)}
 
 
-def tag(rank, steps):
+def tag(rank, steps, short=False):
     level = sum(rank > step for step in steps)
-    return f'<span class="r f{level}" title="Number {rank} in the frequency list">{RATINGS[level]} · #{rank}</span>'
+    return f'<span class="r f{level}" title="{RATINGS[level]}: number {rank} in the frequency list">{"" if short else RATINGS[level] + " · "}#{rank}</span>'
 
 
-def kanji_tag(char):
+def kanji_tag(char, short=False):
     rank = kanji_ranks().get(char)
-    return " " + tag(rank, KANJI_STEPS) if rank else ""
+    return " " + tag(rank, KANJI_STEPS, short) if rank else ""
 
 
 @cache
@@ -53,8 +53,8 @@ def spelled(text):
     return list(dict.fromkeys(w.strip() for w in re.split("[・/／、,]", bare) if w.strip()))
 
 
-def word_box(text):
-    """HTML for the box under the panel; "" for a lone kanji or shape that is no word by itself."""
+def word_rows(text):
+    """HTML with every reading of the word and how common it is; "" for a lone kanji or shape that is no word by itself."""
     rows = ""
     for word in spelled(text) if text else ():
         found = readings(word)
@@ -64,5 +64,5 @@ def word_box(text):
             f'<div class="p"><span class="m">{escape(reading) if reading != word else ""}</span>{tag(rank, WORD_STEPS)}</div>'
             for reading, rank in found[:MAX_READINGS]
         )
-        rows += f'<section class="p"><span class="kw" lang="ja">{escape(word)}</span><div class="m" lang="ja">{lines or "<span class=n>Not in the frequency list</span>"}</div></section>'
-    return f'<div id="rtk-word">{rows}</div>' if rows else ""
+        rows += f'<section class="p fw"><span class="kw" lang="ja">{escape(word)}</span><div class="m" lang="ja">{lines or "<span class=n>Not in the frequency list</span>"}</div></section>'
+    return rows
