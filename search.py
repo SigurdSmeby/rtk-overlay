@@ -7,19 +7,26 @@ from html import escape
 
 from anki.utils import strip_html
 from aqt import gui_hooks, mw
-from aqt.qt import QDialog, QHBoxLayout, QLineEdit, QPushButton, Qt, QTimer, QVBoxLayout
+from aqt.qt import QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, Qt, QTimer, QVBoxLayout
+from aqt.utils import tooltip
 from aqt.webview import AnkiWebView
 
 from . import (
+    EDITS,
     KANJI,
     ON_CLICK,
+    SWAP,
     PART_NAMES,
     RADICALS,
     RTK,
     STYLE,
     names_of,
+    parts_text,
+    refresh,
+    save_edit,
     section,
     settings,
+    symbol,
     tree,
 )
 from .words import my_words
@@ -31,13 +38,18 @@ PAGE = """<style>
 body{margin:0}
 #rtk.search{position:static;width:auto;max-height:none;border:0;border-radius:0;box-shadow:none;min-height:100vh}
 #rtk .a{margin-top:10px}
+#rtk .u{display:inline-block;margin:4px 0;padding:2px 10px;opacity:1;background:#7b3fb5;color:#fff}
+#rtk .u:hover{background:#9350d3}
 #rtk .o{opacity:.45}
 #rtk .w{display:flex;gap:10px;align-items:baseline}
 #rtk .w .c{font-size:calc(var(--f)*1.13)}
 </style><div id="rtk" class="search" onclick="ON_CLICK"></div><script>
 const box = document.getElementById("rtk");
-function show(html, size) { box.style.setProperty("--f", size + "px"); box.innerHTML = html; scrollTo(0, 0); }
-</script>""".replace("ON_CLICK", ON_CLICK)
+const swap = SWAP_JS;
+function show(html, size, keep) {
+  if (keep) return swap(() => box, () => { box.innerHTML = html; });
+  box.style.setProperty("--f", size + "px"); box.innerHTML = html; scrollTo(0, 0); }
+</script>""".replace("ON_CLICK", ON_CLICK).replace("SWAP_JS", SWAP)
 
 HELP = (
     '<section class="n">Type a word (解く, とく), a kanji or part (解, 氵), or a name in English '
@@ -73,6 +85,13 @@ class Index:
             for char in set(word):
                 self.word_count[char] += 1
 
+    def holders(self, part):
+        """Everything that has this part in it, shapes that only exist as parts included."""
+        def has(level):
+            return any((glyph or names[0]) == part or has(children) for glyph, names, children in level)
+
+        return {char for char in RTK if has(tree(char))}
+
     def find(self, query):
         """(parts and kanji to show, other matches, words)"""
         if len(query) > 1 or query not in self.names:
@@ -81,6 +100,7 @@ class Index:
             chars = [c for c in query if KANJI.match(c) or c in self.names and (len(query) == 1 or not KANA.match(c))]
             words = [w for w, (reading, _, _) in self.words.items() if query in w or query in reading]
             words.sort(key=lambda w: (query not in (w, self.words[w][0]), query not in w, len(w)))
+            chars += [part for part, edit in EDITS.items() if edit.get("symbol") == query]
             return list(dict.fromkeys(chars)), [], words
         query = plain(query)
         if not query:
@@ -104,14 +124,14 @@ class Index:
     def chips(self, parts):
         """Clickable kanji; the ones in none of your words are dimmed."""
         return "".join(
-            f'<button type="button" class="c{"" if self.word_count.get(p) else " o"}" lang="ja" data-q="{escape(p)}" title="{escape(", ".join(self.names.get(p, [])))}"'
-            f">{escape(p)}</button>"
+            f'<button type="button" class="c{"" if self.word_count.get(p) else " o"}" lang="ja" data-do="find:{escape(p)}" title="{escape(", ".join(self.names.get(p, [])))}"'
+            f">{escape(symbol(p) or p)}</button>"
             for p in parts
         )
 
     def word_list(self, words):
         rows = "".join(
-            f'<div class="w"><button type="button" class="c" lang="ja" data-q="{escape(w)}">{escape(w)}</button><span>'
+            f'<div class="w"><button type="button" class="c" lang="ja" data-do="find:{escape(w)}">{escape(w)}</button><span>'
             f'<span class="n">{escape(self.words[w][0])}</span> {escape(self.words[w][2])}</span></div>'
             for w in words[:MAX_WORDS]
         )
@@ -135,21 +155,30 @@ class Index:
         words = sorted((w for w in self.words if part in w), key=len) if len(part) == 1 else []
         return out + block(f"Your words with {part}", words, self.word_list(words), is_open)
 
-    def html(self, query):
+    def html(self, query, picking=False):
         query = query.strip()
         if not query:
             return HELP
         parts, others, words = self.find(query)
+        symbol_button = lambda c: f' <button type="button" class="u" data-do="symbol:{escape(c)}">Only the symbol {escape(c)}</button>'
+        typed = f"<section>{symbol_button(query)}</section>" if picking and len(query) == 1 and query not in parts else ""
+        if typed and not (parts or words):
+            return typed
         if not (parts or words):
             return f'<section class="n">Nothing found for “{escape(query)}”.</section>'
         single = parts == [query]  # its words are listed under the kanji itself
         out = "" if single or not words else f'<section><div class="n">Your words ({len(words)})</div>{self.word_list(words)}</section>'
         config = settings()
+        config["dev_mode"] = config["dev_mode"] and not picking  # while picking, parts are links again
         sections = ""
         for part in parts:
-            sections += section(part, config, self.appears_in(part, len(parts) == 1), is_word=single)
+            use = f'<div><button type="button" class="u" data-do="pick:{escape(part)}">Use {escape(part)}</button>'
+            use += (symbol_button(part) if len(part) == 1 else "") + "</div>"
+            extra = self.appears_in(part, len(parts) == 1)
+            sections += section(part, config, extra, is_word=single, top=use if picking else "")
         if others:
             sections += f'<section><div class="n">Similar names ({len(others)})</div>{self.chips(others[:MAX_WORDS])}</section>'
+        sections = typed + sections
         # an English name is mostly about the part, a Japanese word about the word
         return out + sections if KANJI.search(query) or KANA.search(query) else sections + out
 
@@ -161,6 +190,7 @@ class SearchWindow(QDialog):
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.resize(560, 760)
         self.index, self.history = Index(), []
+        self.pick = None  # (kanji, its part to replace or "" to add one, search text to go back to or None)
         self.box = QLineEdit(placeholderText="Word, kanji, part or name")
         self.box.setClearButtonEnabled(True)
         self.back = QPushButton("Back", autoDefault=False, enabled=False)
@@ -169,22 +199,33 @@ class SearchWindow(QDialog):
         self.web.set_bridge_command(lambda message: None, self)  # on_js_message handles the clicks
         self.web.stdHtml(STYLE + PAGE, context=self)
         self.timer = QTimer(self, singleShot=True, interval=250)  # wait for a pause in typing
-        self.timer.timeout.connect(self.search)
+        self.timer.timeout.connect(lambda: self.search())
         self.box.textChanged.connect(lambda: self.timer.start())
-        self.box.returnPressed.connect(self.search)
+        self.box.returnPressed.connect(lambda: self.search())
         top = QHBoxLayout()
         top.addWidget(self.box)
         top.addWidget(self.back)
+        self.banner = QLabel(wordWrap=True)
+        self.remove = QPushButton("Remove it", autoDefault=False)
+        self.remove.clicked.connect(lambda: finish_pick(""))
+        self.cancel = QPushButton("Cancel", autoDefault=False)
+        self.cancel.clicked.connect(self.end_pick)
+        pick_row = QHBoxLayout()
+        pick_row.addWidget(self.banner, 1)
+        pick_row.addWidget(self.remove)
+        pick_row.addWidget(self.cancel)
         layout = QVBoxLayout(self)
+        layout.addLayout(pick_row)
         layout.addLayout(top)
+        self.show_banner()
         layout.addWidget(self.web, 1)
         self.finished.connect(self.web.cleanup)
         self.search()
 
-    def search(self):
+    def search(self, keep=False):
         self.timer.stop()
-        html = self.index.html(self.box.text())
-        self.web.eval(f"show({json.dumps(html)}, {settings()['text_size']})")
+        html = self.index.html(self.box.text(), picking=bool(self.pick))
+        self.web.eval(f"show({json.dumps(html)}, {settings()['text_size']}, {json.dumps(keep)})")
 
     def look_up(self, query):
         self.box.setText(query)
@@ -197,9 +238,28 @@ class SearchWindow(QDialog):
                 self.history.append(self.box.text())
             self.look_up(query)
 
+    def show_banner(self):
+        for widget in (self.banner, self.remove, self.cancel):
+            widget.setVisible(bool(self.pick))
+        if self.pick:
+            char, part, _ = self.pick
+            name = (self.index.names.get(part) or [""])[0]
+            what = f"Replace {part}{f' ({name})' if name and name != part else ''} in {char}" if part else f"Add a part to {char}"
+            self.banner.setText(f"{what}: search for the right part, then click Use.")
+            self.remove.setVisible(bool(part))
+
+    def end_pick(self):
+        """Back to what was here before, or close if the window was only opened to pick."""
+        before, self.pick = self.pick[2], None
+        if before is None:
+            self.close()
+        else:
+            self.show_banner()
+            self.look_up(before)
+
     def reload(self):
         self.index = Index()
-        self.search()
+        self.search(keep=True)
 
     def go_back(self):
         self.look_up(self.history.pop())
@@ -220,6 +280,59 @@ def show_search(query=None):
         window.visit(query)
     window.box.setFocus()
     window.box.selectAll()
+
+
+def start_pick(char, part):
+    """Dev mode: choose what replaces a part of char, or with part "" what to add."""
+    before = window.pick[2] if window and window.pick else window.box.text() if window else None
+    show_search()
+    window.pick = char, part, before
+    window.show_banner()
+    window.look_up("")
+
+
+def pick_symbol(char):
+    """Keep the part and its name, but show this character for it everywhere."""
+    if not (window and window.pick and len(char) == 1):
+        return
+    kanji, part, _ = window.pick
+    if not part:
+        tooltip("Choose a part first: a symbol belongs to a part that is already there.", parent=window)
+        return
+    edit = {key: value for key, value in EDITS.get(part, {}).items() if key != "symbol"}
+    save_edit(part, edit if char == part else edit | {"symbol": char}, f"show {part} as {char} (clicked in {kanji})")
+    window.end_pick()
+    refresh()
+
+
+def finish_pick(new):
+    """Put the chosen part in place, or with "" take the old one out."""
+    if not (window and window.pick):
+        return
+    char, part, _ = window.pick
+    if new and (new == char or new in window.index.holders(char)):
+        tooltip(f"{new} is made of {char}, so it can't be a part of it.", parent=window)
+        return
+    written = lambda p: p.replace(" ", "_")
+    items = parts_text(char).split()
+    at = next((i for i, item in enumerate(items) if part and item.partition("×")[0] == written(part)), None)
+    if part and at is None:
+        tooltip(f"{part} is no longer a part of {char}.", parent=window)
+        return
+    if not part:
+        items.append(written(new))
+        action = f"add {new}"
+    elif new:
+        _, times, count = items[at].partition("×")
+        items[at] = written(new) + times + count
+        action = f"replace {part} with {new}"
+    else:
+        del items[at]
+        action = f"remove {part}"
+    if " ".join(items) != parts_text(char):
+        save_edit(char, EDITS.get(char, {}) | {"parts": " ".join(items)}, action)
+    window.end_pick()
+    refresh()
 
 
 def forget(*_):

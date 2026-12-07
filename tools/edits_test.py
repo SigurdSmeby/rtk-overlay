@@ -15,6 +15,17 @@ try:
     m.save_edit("亻",{"story":"FORM"}); assert "FORM" in P_("何")
     m=importlib.reload(m); assert m.EDITS["角"]["parts"]=="⺈ 月" and m.RTK["角"][1][0]=="MINE"; print("survives restart")
     m.save_edit("角",{}); m.save_edit("亻",{}); assert json.dumps(m.RTK,sort_keys=True)==base; print("reset gives the original")
+    m.refresh=lambda:None
+    def red(k,c): return {x.lower() for x in re.findall(f'<mark class="{c}"[^>]*>(.*?)</mark>',m.story_html(m.RTK[k][1],k))}
+    assert "enticed" in red("誘","main") and "excel" in red("誘","white") and "words" in red("誘","other") and "spidey" in red("線","other") and "threads" in red("線","white"),(red("誘","white"),red("線","other"))
+    for want in ("main","white","other"): m.next_color("誘","Talker"); assert "talker" in red("誘",want),want
+    m.next_color("誘","talker"); assert not any("talker" in red("誘",c) for c in ("main","white","other"))
+    m.next_color("誘","enticed"); assert "enticed" in red("誘","white"); m.save_edit("誘",{}); assert "enticed" in red("誘","main")
+    for k in m.RTK:  # coloring never changes the text itself, also in dev mode
+        for st in m.RTK[k][1]:
+            for dev in (False,True): assert re.sub("<[^>]+>","",m.story_html([st],k,dev=dev))==m.escape(st),(k,st)
+    m.save_edit("key",{"symbol":"ユ"}); assert ">ユ</button>" in P_("候") and m.parts_text("候")=="亻 丨 key 矢"; m.save_edit("key",{}); print("colors and symbols")
+    assert not m.LOG_FILE.exists(); mw.addonManager.getConfig=lambda n:{"dev_mode":True}; m.save_edit("禾",{"parts":"ハ 木"},"replace 丿 with ハ"); line=json.loads(m.LOG_FILE.read_text()); assert line["parts"]=={"before":"丿 木","after":"ハ 木"}; m.save_edit("禾",{}); m.LOG_FILE.unlink(); mw.addonManager.getConfig=lambda n:{}; print("log only in dev mode")
     m.EDITS_FILE.write_text("{broken"); m=importlib.reload(m); assert not m.EDITS and not m.EDITS_FILE.exists() and m.EDITS_FILE.with_suffix(".broken.json").read_text()=="{broken"; print("damaged file kept aside")
     assert "Other forms" in P_("人") and "Other forms" not in P_("人",other_forms=False)
     assert "mix up" in P_("悩") and "mix up" not in P_("悩",similar=False)
