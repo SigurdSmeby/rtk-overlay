@@ -54,7 +54,7 @@ USER_FILES = Path(__file__).parent / "user_files"  # Anki keeps this folder when
 FIXES = USER_FILES / "fixes.txt"
 EDITS_FILE = USER_FILES / "my_edits.json"
 LOG_FILE = USER_FILES / "dev_log.jsonl"  # every edit made in dev mode, one JSON object per line
-# Made with the pencil button and in dev mode, only what changed: {kanji or part: {"story": text, "names": [names], "white": how many of them are white,
+# Made with the pencil button and in dev mode, only what changed: {kanji or part: {"story": text, "favorites": [stories, newest first], "names": [names], "white": how many of them are white,
 # "shades": {name moved or added in dev mode: "white" or "gray"},
 # "parts": "亠 𠃊", "symbol": character to show, "colors": {word in its stories: one of COLORS}}}
 EDITS = {}
@@ -102,8 +102,9 @@ def load_data():
         entry = RTK.setdefault(char, ["", [], []])
         if "parts" in edit:
             set_parts(char, edit["parts"])
-        if edit.get("story"):
-            entry[1].insert(0, edit["story"])
+        first = [s for s in edit.get("favorites", ()) if s in entry[1]]
+        own = [edit["story"]] if edit.get("story") else []
+        entry[1][:] = own + first + [s for s in entry[1] if s not in first]
     color_pattern.cache_clear()
     PART_NAMES.clear()
     for _, _, parts in RTK.values():
@@ -124,7 +125,7 @@ def read_edits():
 
 def snapshot(char):
     edit = EDITS.get(char, {})
-    extra = {key: edit.get(key, "") for key in ("names", "white", "shades", "story", "symbol", "colors")}
+    extra = {key: edit.get(key, "") for key in ("names", "white", "shades", "story", "favorites", "symbol", "colors")}
     return {"parts": parts_text(char)} | extra
 
 
@@ -145,6 +146,21 @@ def save_edit(char, edit, action="edit"):
         line |= {k: {"before": before[k], "after": after[k]} for k in before if before[k] != after[k]}
         with LOG_FILE.open("a", encoding="utf8") as log:
             log.write(json.dumps(line, ensure_ascii=False) + "\n")
+
+
+def pinned(char):
+    """How many stories always show: your own and your favorites."""
+    edit = EDITS.get(char, {})
+    return bool(edit.get("story")) + sum(s in edit.get("favorites", ()) for s in RTK.get(char, ["", []])[1])
+
+
+def toggle_favorite(char, story):
+    edit = EDITS.get(char, {})
+    old = edit.get("favorites", [])
+    new = [s for s in old if s != story] if story in old else [story, *old]
+    edit = {k: v for k, v in edit.items() if k != "favorites"} | ({"favorites": new} if new else {})
+    save_edit(char, edit, "favorite a story" if story in new else "remove a favorite story")
+    refresh()
 
 
 def spellings(name, every_form=False):
@@ -224,7 +240,8 @@ font-size:var(--f);line-height:1.45;background:#fff;color:#222;border:1px solid 
 #rtk .part{color:#1a6ca3}
 .nightMode #rtk .main{color:#f5b04c}
 .nightMode #rtk .part{color:#85c8f2}
-#rtk .s [data-do]{cursor:pointer}
+#rtk .s.fav{border-color:#29b6f6;background:#29b6f62e}
+#rtk .s[data-do],#rtk .s [data-do]{cursor:pointer}
 #rtk .s [data-do]:hover{outline:1px dashed #c77dff}
 #rtk button.x{color:#c0392b;opacity:1}
 .nightMode #rtk button.x{color:#ff8a7a}
@@ -236,7 +253,7 @@ font-size:var(--f);line-height:1.45;background:#fff;color:#222;border:1px solid 
 
 # Clicking must not move keyboard focus into the panel, or Space would press the button instead of showing the answer.
 KEEP_FOCUS = "if (event.target.closest('button,summary')) event.preventDefault()"
-ON_CLICK = "const hit = event.target.closest('[data-do]'); if (hit) pycmd('rtk-' + hit.dataset.do)"
+ON_CLICK = "const hit = event.target.closest('[data-do]'); if (hit && !(hit.matches('.s') && String(getSelection()))) pycmd('rtk-' + hit.dataset.do)"  # selecting text in a story is not a click
 
 
 def tree(char, above=()):
@@ -284,7 +301,17 @@ def story_html(stories, char, own=None, dev=False):
             end = hit.end()
         return out + uncolored(story[end:])
 
-    return "".join(f'<div class="s{" own" if s == own else ""}">{color(s)}</div>' for s in stories)
+    favorites = EDITS.get(char, {}).get("favorites", ())
+
+    def box(story):
+        if story == own:
+            return f'<div class="s own">{color(story)}</div>'
+        is_favorite = story in favorites
+        do = f'data-do="favorite:{escape(char)}&#9;{escape(story)}" title="{"Remove from favorites" if is_favorite else "Make this a favorite"}"'
+        star = f'<button type="button" {do}>{"★" if is_favorite else "☆"}</button>' if dev else ""  # there a click on the text colors words
+        return f'<div class="s{" fav" if is_favorite else ""}"{"" if dev else " " + do}>{color(story)}{star}</div>'
+
+    return "".join(map(box, stories))
 
 
 def next_color(char, word):
@@ -377,26 +404,25 @@ def move_name(part, name, shade):
 
 
 def changed():
-    """Everything with a change other than your own story."""
-    return [char for char, edit in EDITS.items() if edit.keys() - {"story"}]
+    """Everything with a change other than your own and favorite stories."""
+    return [char for char, edit in EDITS.items() if edit.keys() - {"story", "favorites"}]
 
 
 def revert(char):
-    """Dev mode: back to the original, but keep the story you wrote."""
-    story = EDITS.get(char, {}).get("story")
-    save_edit(char, {"story": story} if story else {}, "revert")
+    """Dev mode: back to the original, but keep the story you wrote and your favorites."""
+    save_edit(char, {k: v for k, v in EDITS.get(char, {}).items() if k in ("story", "favorites")}, "revert")
 
 
 def revert_all():
     chars = changed()
-    question = f"Revert your changes to {len(chars)} kanji and parts?\n\n{' '.join(chars)}\n\nStories you wrote are kept."
+    question = f"Revert your changes to {len(chars)} kanji and parts?\n\n{' '.join(chars)}\n\nStories you wrote and favorites are kept."
     if chars and askUser(question, defaultno=True):
         for char in chars:  # ponytail: reloads the data each time, batch it if hundreds of edits get slow
             revert(char)
 
 
 def revert_button(char):
-    tip = f"Undo all changes to {escape(char)}, but keep your story"
+    tip = f"Undo all changes to {escape(char)}, but keep your story and favorites"
     return f'<button type="button" class="x" data-do="revert:{escape(char)}" title="{tip}">revert</button>' if char in changed() else ""
 
 
@@ -426,7 +452,7 @@ def part_html(node, main_radical, levels=0, depth=1, parent=None):
         + (toggle("+ parts", "sub") if folded else "")
         + (toggle("story", "ps") if stories else "")
         + "</div>"
-        + (f'<div class="ps" hidden>{story_html(stories[:2], source, own_story, bool(parent))}</div>' if stories else "")
+        + (f'<div class="ps" hidden>{story_html(stories[:max(2, pinned(source))], source, own_story, bool(parent))}</div>' if stories else "")
         + (f'<div class="sub"{" hidden" if folded else ""}>{below}</div>' if children else "")
         + "</div>"
     )
@@ -481,7 +507,7 @@ def section(char, config, extra="", is_word=False, top=""):
     """One kanji, part or named shape: keyword, parts and stories. Its other forms only if it is the whole word."""
     names = names_of(char) or ["not in RTK"]
     stories, own = RTK.get(char, ["", [], []])[1], EDITS.get(char, {}).get("story")
-    count = max(config["stories"], 1 if own else 0)  # your own story always shows
+    count = max(config["stories"], pinned(char))  # your own story and favorites always show
     shown, more = stories[:count], stories[count:]
     parts, main_radical = find_parts(char)
     parent = char if config["dev_mode"] and config["dev_view"] else None
@@ -606,7 +632,7 @@ def toggle_dev_view():
 
 def on_js_message(handled, message, context):
     command, _, target = message.partition(":")
-    if command in ("rtk-find", "rtk-edit", "rtk-part", "rtk-pick", "rtk-symbol", "rtk-word", "rtk-name", "rtk-newname", "rtk-revert", "rtk-revertall", "rtk-devview"):
+    if command in ("rtk-find", "rtk-edit", "rtk-part", "rtk-pick", "rtk-symbol", "rtk-word", "rtk-name", "rtk-newname", "rtk-revert", "rtk-revertall", "rtk-devview", "rtk-favorite"):
         from . import edit, search
 
         actions = {
@@ -619,6 +645,7 @@ def on_js_message(handled, message, context):
             "rtk-newname": edit.show_new_name,
             "rtk-revert": lambda t: (revert(t), refresh()),
             "rtk-revertall": lambda t: (revert_all(), refresh()),
+            "rtk-favorite": lambda t: toggle_favorite(*t.split("\t", 1)),
             "rtk-devview": lambda t: toggle_dev_view(),
             "rtk-word": lambda t: next_color(*t.split("\t")),
         }

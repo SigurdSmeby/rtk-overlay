@@ -6,6 +6,7 @@ class MW:
     class addonManager: getConfig=staticmethod(lambda n:{})
 mw=MW(); mw.col=Collection(B+"/User 1/collection.anki2"); aqt.mw=mw
 import rtk_overlay as m
+mw.pm=type("PM",(),{"profile":{}})()
 R=m.RADICALS; notes={n["Kanji"]:n for n in (mw.col.get_note(i) for i in mw.col.find_notes(f'"note:Kanji - Heisig order (new edition)"'))}
 main=lambda g:R.get(g,(g,))[0]
 def svg(c):

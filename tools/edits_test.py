@@ -1,7 +1,6 @@
 # Run against the test copy only: it writes and removes user_files/my_edits.json
 import sys,importlib,json
 src=open(sys.argv[4]).read(); exec(src[:src.index("R=m.RADICALS")])
-mw.pm=type("PM",(),{"profile":{}})()
 assert "/scratchpad/" in m.__file__ and not m.EDITS_FILE.exists()
 D=m.DEFAULTS; P_=lambda k,**c:m.panel(k,True,{**D,**c}); parts=lambda k:[g or n[0] for g,n,_ in m.tree(k)]
 base=json.dumps(m.RTK,sort_keys=True)
@@ -12,7 +11,7 @@ try:
     m.load_data(); assert json.dumps(m.RTK,sort_keys=True)==base
     m.save_edit("角",{"parts":"⺈ 月","story":"MINE"}); assert parts("角")==["⺈","月"]
     sub=next(n for n in m.tree("解") if n[0]=="角"); assert [x[0] for x in sub[2]]==["⺈","月"]
-    assert m.RTK["角"][1][0]=="MINE" and "MINE" in P_("角",stories=0).split("<details class")[0] and P_("角",stories=4).count('<div class="s own">MINE</div><div class="s">')==1
+    assert m.RTK["角"][1][0]=="MINE" and "MINE" in P_("角",stories=0).split("<details class")[0] and P_("角",stories=4).count('<div class="s own">MINE</div><div class="s"')==1
     m.save_edit("亻",{"story":"FORM"}); assert "FORM" in P_("何")
     m=importlib.reload(m); assert m.EDITS["角"]["parts"]=="⺈ 月" and m.RTK["角"][1][0]=="MINE"; print("survives restart")
     m.save_edit("角",{}); m.save_edit("亻",{}); assert json.dumps(m.RTK,sort_keys=True)==base; print("reset gives the original")
@@ -35,9 +34,15 @@ try:
     m.askUser=lambda *a,**k:False; m.revert_all(); assert "禾" in m.EDITS
     m.askUser=lambda *a,**k:True; m.revert_all(); assert m.EDITS=={"言":{"story":"KEEP"},"人":{"story":"S"}} and parts("禾")==["丿","木"]; m.save_edit("言",{}); m.save_edit("人",{}); assert json.dumps(m.RTK,sort_keys=True)==base; print("revert")
     on,off,no=P_("誘",dev_mode=True),P_("誘",dev_mode=True,dev_view=False),P_("誘"); assert "dev: on" in on and "newname:" in on and "dev: off" in off and "newname:" not in off and "devview" not in no and off.replace(off[off.index("<summary>RTK")+12:off.index("</summary>")],"",1)==no; print("dev view")
+    real,m.refresh=m.refresh,lambda *a,**k:None; st=lambda:m.RTK["誘"][1]; a,b,c,d=list(st())[:4]
+    m.toggle_favorite("誘",c); m.toggle_favorite("誘",d); assert st()[:4]==[d,c,a,b] and len(st())==len(set(st()))
+    m.save_edit("誘",m.EDITS["誘"]|{"story":"MINE","parts":"言"}); assert st()[:5]==["MINE",d,c,a,b] and m.pinned("誘")==3 and P_("誘",stories=0).split('class="more"')[0].count('<div class="s')>=3
+    assert P_("誘").count('class="s fav"')==2 and "★" not in P_("誘") and P_("誘",dev_mode=True).count("★")==2 and m.changed()==["誘"]
+    m.revert("誘"); assert m.EDITS["誘"]=={"story":"MINE","favorites":[d,c]} and not m.changed(); m.toggle_favorite("誘",d); m.toggle_favorite("誘",c); assert m.EDITS=={"誘":{"story":"MINE"}} and st()[1:3]==[a,b]
+    m.save_edit("誘",{}); m.refresh=real; assert json.dumps(m.RTK,sort_keys=True)==base; print("favorites")
     for k in m.RTK:  # coloring never changes the text itself, also in dev mode
         for st in m.RTK[k][1]:
-            for dev in (False,True): assert re.sub("<[^>]+>","",m.story_html([st],k,dev=dev))==m.escape(st),(k,st)
+            for dev in (False,True): assert re.sub("<[^>]+>","",m.story_html([st],k,dev=dev))==m.escape(st)+"☆"*dev,(k,st)
     m.save_edit("key",{"symbol":"ユ"}); assert ">ユ</button>" in P_("候") and m.parts_text("候")=="亻 丨 key 矢"; m.save_edit("key",{}); print("colors and symbols")
     assert not m.LOG_FILE.exists(); mw.addonManager.getConfig=lambda n:{"dev_mode":True}; m.save_edit("禾",{"parts":"ハ 木"},"replace 丿 with ハ"); line=json.loads(m.LOG_FILE.read_text()); assert line["parts"]=={"before":"丿 木","after":"ハ 木"}; m.save_edit("禾",{}); m.LOG_FILE.unlink(); mw.addonManager.getConfig=lambda n:{}; print("log only in dev mode")
     m.EDITS_FILE.write_text("{broken"); m=importlib.reload(m); assert not m.EDITS and not m.EDITS_FILE.exists() and m.EDITS_FILE.with_suffix(".broken.json").read_text()=="{broken"; print("damaged file kept aside")
