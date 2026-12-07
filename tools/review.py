@@ -18,10 +18,12 @@ for _ in range(3):  # a guess can make the next one possible
     guess={p:collections.Counter(x).most_common(1)[0][0] for p,x in left.items()}
 VARIES=set("辶者牙及毎神奥离菫曽")  # printed with one stroke more in some kanji: 辶 has one dot or two
 inner=lambda t:{g for g,_,_ in t}|{x for _,_,c in t for x in inner(c)}
-FINE=set("車北巨島釜斎曷灘煉饗墟壺曾靄僅槿")  # checked by hand: parts that share or lose strokes, or an old printed form
+FINE=set("車北巨島釜斎曷灘煉饗墟壺曾靄僅槿堇叟黑帶瀞櫛梟嚢卿熙厩顰")  # checked by hand: parts that share or lose strokes, or an old printed form
+BASIC=set("鼎米而木曰鹵又十口一士瓦臼龍干牙二鼠月夕匕皿田目臣片日面馬舟了卜非入巴大己小刀土八由疋乙工爪父氏止斤長耳毛羽牛欠子門弓寸雨酉王山巾力竹火女人糸心手水西母川五凹凸兆乃甲円民兎亦乎亞爲齊几艸")  # one shape, so no parts
 def suspicion(k):
     """Why the direct parts of k can't be right, or "". One stroke too many is fine: parts often share one."""
     kids=m.RTK.get(k,["",[],[]])[2]; v=[(strokes(g or n[0]) or 0)*times(n) for g,n in kids]; c=strokes(k)
+    if not kids and len(k)==1 and m.RTK.get(k,[""])[0] and k not in BASIC: return "no parts"
     if not kids or not c or not all(v) or k in FINE or 0<=sum(v)-c<=1: return ""
     d=c-sum(v)
     if d==1 and VARIES&inner(m.tree(k)): return ""
