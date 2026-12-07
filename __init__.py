@@ -42,7 +42,7 @@ from aqt.qt import (
 )
 from aqt.utils import askUser
 
-from .frequency import SOURCE, kanji_tag, word_rows
+from .frequency import SOURCE, WORD_LISTS, kanji_tag, word_rows
 
 AUTOMATIC_FIELDS = ("Word", "Kanji")  # the first one a note has
 ANSWER_FIELDS = ("Kanji", "Radical")  # here the panel is the answer itself
@@ -228,7 +228,7 @@ def color_of(char, hit):
 
 KANJI = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
 
-DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "kanji_frequency": True, "part_frequency": False, "word_frequency": True, "word_box": False, "dev_mode": False, "dev_view": True, "fields": {}}
+DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "kanji_frequency": True, "part_frequency": False, "word_frequency": True, "word_list": "global", "word_box": False, "dev_mode": False, "dev_view": True, "fields": {}}
 LIMITS = {"width": (200, 2000), "width_min": (150, 2000), "width_percent": (10, 100), "text_size": (10, 30), "stories": (0, 4), "levels": (0, 6)}  # levels 0 = all
 
 STYLE = """<style>
@@ -550,7 +550,7 @@ def section(char, config, extra="", is_word=False, top=""):
 def panel(word, is_open=True, config=DEFAULTS):
     """The panel, with how common the word is at the top or in its own box below, which only shows while the panel is open."""
     word = re.sub(r"\[.*?\]", "", strip_html(word)).strip()  # Migaku: 二人[ふたり;a]
-    rows = word_rows(word) if config["word_frequency"] else ""
+    rows = word_rows(word, config["word_list"]) if config["word_frequency"] else ""
     separate = config["word_box"]
     kanji = kanji_panel(word, is_open, config, "" if separate else rows)
     box = f'<div id="rtk-word">{rows}</div>' if separate and rows and (kanji or is_open) else ""  # a word in kana has no panel to open
@@ -583,6 +583,7 @@ def settings():
         if type(saved.get(key)) is int and low <= saved[key] <= high:
             config[key] = saved[key]
     config["side"] = "left" if saved.get("side") == "left" else "right"
+    config["word_list"] = saved["word_list"] if saved.get("word_list") in tuple(WORD_LISTS) else "global"
     config["width_min"] = min(config["width_min"], config["width"])
     config["open_only_on_answer"] = saved.get("open_only_on_answer") is True
     config["dev_mode"] = saved.get("dev_mode") is True
@@ -784,7 +785,15 @@ def show_settings():
         "word_box": check(frequency, "Show the word in a separate box under the panel", "word_box"),
         "dev_mode": check(dev, "Click a part to change it, and log every change", "dev_mode", f"The log is {LOG_FILE}"),
     }
-    source = QLabel(f'The numbers come from the Global and Kanji lists on <a href="{SOURCE}">jiten.moe</a>.', wordWrap=True)
+    word_list = QComboBox()
+    for key in WORD_LISTS:
+        word_list.addItem(key.title(), key)
+    word_list.setCurrentIndex(word_list.findData(config["word_list"]))
+    word_list.setToolTip("Global counts all kinds of media, Anime only anime. The kanji always use their own list.")
+    word_list.setEnabled(config["word_frequency"])
+    checks["word_frequency"].toggled.connect(word_list.setEnabled)
+    frequency.addRow("Word list:", word_list)
+    source = QLabel(f'The numbers come from the Global, Anime and Kanji lists on <a href="{SOURCE}">jiten.moe</a>.', wordWrap=True)
     source.setOpenExternalLinks(True)
     source.setToolTip(SOURCE)
     frequency.addRow(source)
@@ -799,7 +808,7 @@ def show_settings():
     grid.addWidget(buttons, 3, 0, 1, 2)
     if dialog.exec():
         new = {key: box.value() for key, box in numbers.items()}
-        new |= {"side": side.currentText().lower()} | {key: box.isChecked() for key, box in checks.items()}
+        new |= {"side": side.currentText().lower(), "word_list": word_list.currentData()} | {key: box.isChecked() for key, box in checks.items()}
         chosen = {deck: box.currentData() for deck, box in field_boxes.items()}
         new["fields"] = {k: v for k, v in (config["fields"] | chosen).items() if v is not None}
         mw.addonManager.writeConfig(__name__, new)

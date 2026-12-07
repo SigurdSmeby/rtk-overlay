@@ -1,7 +1,7 @@
 """How common a word or kanji is.
 
-word_frequency.csv: Word,Form,Rank (the form is the reading); kanji_frequency.csv: Kanji,Rank. 1 is the most common.
-They are the Global and Kanji lists from SOURCE.
+word_frequency.csv and word_frequency_anime.csv: Word,Form,Rank (the form is the reading); kanji_frequency.csv: Kanji,Rank. 1 is the most common.
+They are the Global, Anime and Kanji lists from SOURCE.
 """
 import re
 from functools import cache
@@ -10,14 +10,15 @@ from pathlib import Path
 
 SOURCE = "https://jiten.moe/frequency-dictionaries"
 HERE = Path(__file__).parent
+WORD_LISTS = {"global": "word_frequency.csv", "anime": "word_frequency_anime.csv"}
 RATINGS = ("very common", "common", "less common", "rare", "very rare")
 WORD_STEPS, KANJI_STEPS = (2000, 6000, 15000, 40000), (500, 1000, 2000, 3000)  # the last rank with each rating
 MAX_READINGS = 5
 
 
 @cache
-def word_file():
-    return (HERE / "word_frequency.csv").read_bytes()
+def word_file(word_list):
+    return (HERE / WORD_LISTS[word_list]).read_bytes()
 
 
 @cache
@@ -37,29 +38,29 @@ def kanji_tag(char, short=False):
 
 
 @cache
-def readings(word):
+def readings(word, word_list="global"):
     """[(reading, rank)], the most common first."""
     # ponytail: searches the whole file, about 30 ms; an index would be faster but takes 100 MB of memory
-    found = re.findall(rb"\n" + re.escape(word.encode()) + rb",([^,\n]*),(\d+)", word_file())
+    found = re.findall(rb"\n" + re.escape(word.encode()) + rb",([^,\n]*),(\d+)", word_file(word_list))
     best = {}
     for reading, rank in found:
         best[reading.decode()] = min(int(rank), best.get(reading.decode(), int(rank)))
     return sorted(best.items(), key=lambda item: item[1])
 
 
-def spelled(text):
+def spelled(text, word_list="global"):
     """The words in a field: 失敗(する) -> 失敗, やはり・やっぱり -> both, ～風に -> 風に."""
-    if readings(text):
+    if readings(text, word_list):
         return [text]
     bare = re.sub(r"[(（].*?[)）]|[~～〜…]", "", text)
     return list(dict.fromkeys(w.strip() for w in re.split("[・/／、,]", bare) if w.strip()))
 
 
-def word_rows(text):
+def word_rows(text, word_list="global"):
     """HTML with every reading of the word and how common it is; "" for a lone kanji or shape that is no word by itself."""
     rows = ""
-    for word in spelled(text) if text else ():
-        found = readings(word)
+    for word in spelled(text, word_list) if text else ():
+        found = readings(word, word_list)
         if not found and len(word) == 1:
             continue
         lines = "".join(

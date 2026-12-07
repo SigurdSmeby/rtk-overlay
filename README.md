@@ -100,7 +100,7 @@ Open them with **Tools > RTK Overlay settings…**
 - **Stories shown:** how many you see before "More stories".
 - **Levels of parts:** "All" shows everything. With 1 you only see the direct parts, and **+ parts** opens the rest.
 - **Open on the answer, close for the next word:** use this if the panel gives away too much on the question side.
-- **Frequency:** how common each kanji and the word are. 1 is the most common. The numbers come from the Global and Kanji lists on [jiten.moe](https://jiten.moe/frequency-dictionaries). You can also show it on parts that are also kanji, like 力 in 勝, and move the word from the top of the panel to its own box below.
+- **Frequency:** how common each kanji and the word are. 1 is the most common. The numbers come from the Global, Anime and Kanji lists on [jiten.moe](https://jiten.moe/frequency-dictionaries). For words you can choose between the Global and the Anime list. You can also show it on parts that are also kanji, like 力 in 勝, and move the word from the top of the panel to its own box below.
 - **Field with the kanji:** which field to use for each deck, or **Off** to hide the panel there.
 
 ## If something is wrong
