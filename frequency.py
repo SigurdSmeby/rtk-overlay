@@ -4,7 +4,7 @@ word_frequency.csv and word_frequency_anime.csv: Word,Form,Rank (the form is the
 They are the Global, Anime and Kanji lists from SOURCE.
 """
 import re
-from functools import cache
+from functools import cache, lru_cache
 from html import escape
 from pathlib import Path
 
@@ -58,12 +58,27 @@ def matches(query, word_list="global"):
     return sorted(best.items(), key=lambda item: item[1])
 
 
+@lru_cache(maxsize=1)
+def ranks_of(words, word_list):
+    """{word: {reading: rank}} for a frozenset of words, in one pass through the list."""
+    found = {}
+    for line in word_file(word_list).decode().splitlines()[1:]:
+        word, reading, rank = line.split(",")
+        if word in words:
+            best = found.setdefault(word, {})
+            best[reading] = min(int(rank), best.get(reading, int(rank)))
+    return found
+
+
 def spelled(text, word_list="global"):
-    """The words in a field: 失敗(する) -> 失敗, やはり・やっぱり -> both, ～風に -> 風に."""
-    if readings(text, word_list):
-        return [text]
-    bare = re.sub(r"[(（].*?[)）]|[~～〜…]", "", text)
-    return list(dict.fromkeys(w.strip() for w in re.split("[・/／、,]", bare) if w.strip()))
+    """The words in a field, as they are in the list."""
+    return [text] if readings(text, word_list) else bare(text)
+
+
+def bare(text):
+    """失敗(する) -> 失敗, やはり・やっぱり -> both, ～風に -> 風に."""
+    text = re.sub(r"[(（].*?[)）]|[~～〜…]", "", text)
+    return list(dict.fromkeys(w.strip() for w in re.split("[・/／、,]", text) if w.strip()))
 
 
 def word_rows(text, word_list="global"):
