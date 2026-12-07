@@ -24,7 +24,7 @@ It is right when this file exists: `addons21\rtk_overlay\__init__.py`
 ### Linux
 
 ```sh
-git clone git@github.com:SigurdSmeby/rtk-overlay.git ~/.local/share/Anki2/addons21/rtk_overlay
+git clone https://github.com/SigurdSmeby/rtk-overlay.git ~/.local/share/Anki2/addons21/rtk_overlay
 ```
 
 Then restart Anki. You can also download the ZIP and follow the Windows steps; the folder is `~/.local/share/Anki2/addons21`.
@@ -125,4 +125,4 @@ Open them with **Tools > RTK Overlay settings…**
 - Names and stories: [rtk-search](https://github.com/hochanh/rtk-search)
 - Drawings: [GlyphWiki](https://glyphwiki.org) and strokes from KanjiVG (CC BY-SA 3.0)
 
-*Remembering the Kanji* is by James W. Heisig. The stories were written by other learners, and some are crude. Check the rights to the names and stories before making this repo public.
+*Remembering the Kanji* is by James W. Heisig. The stories were written by other learners, and some are crude. They are used with permission.
