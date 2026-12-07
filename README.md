@@ -55,7 +55,7 @@ You can type:
 - a kanji or part: `解` or `氵`
 - a name in English: `water` or `temple`
 
-The results show the kanji, which other kanji use it, and your own words with it. Click anything to look that up, and **Back** to return.
+The results show the kanji, which other kanji use it, and your own words with it. A word also finds up to five exact matches from the word list that you have no card for. Click anything to look that up, and **Back** to return.
 
 <img src="images/search.png" alt="The search window with 寺: its parts, a story, similar kanji, kanji that use it and words with it" width="480">
 

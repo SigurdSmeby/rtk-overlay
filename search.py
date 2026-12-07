@@ -29,10 +29,11 @@ from . import (
     settings,
     tree,
 )
+from .frequency import WORD_STEPS, matches, tag
 from .words import my_words
 
 KANA = re.compile(r"[ぁ-ヿ]")
-MAX_SECTIONS, MAX_WORDS = 6, 100
+MAX_SECTIONS, MAX_WORDS, MAX_MATCHES = 6, 100, 5
 
 PAGE = """<style>
 body{margin:0}
@@ -129,15 +130,32 @@ class Index:
             for p in parts
         )
 
-    def word_list(self, words):
+    def exact(self, query, config):
+        """(rows for words in the frequency list that aren't yours, {your word: its tag})"""
+        query = unicodedata.normalize("NFKC", query)
+        if not config["word_frequency"] or not (KANJI.search(query) or KANA.search(query)):
+            return "", {}
+        rows, tags = [], {}
+        for (word, reading), rank in matches(query, config["word_list"]):
+            if word in self.words and self.words[word][0] in ("", reading):
+                tags.setdefault(word, tag(rank, WORD_STEPS))
+            elif len(rows) < MAX_MATCHES:
+                rows.append(
+                    f'<div class="w"><button type="button" class="c" lang="ja" data-do="find:{escape(word)}">{escape(word)}</button>'
+                    f'<span><span class="n">{escape(reading)}</span> {tag(rank, WORD_STEPS)}</span></div>'
+                )
+        title = f'<div class="n">Exact matches in the {config["word_list"].title()} word list</div>'
+        return (title + "".join(rows) if rows else ""), tags
+
+    def word_list(self, words, tags={}):
         rows = "".join(
             f'<div class="w"><button type="button" class="c" lang="ja" data-do="find:{escape(w)}">{escape(w)}</button><span>'
-            f'<span class="n">{escape(self.words[w][0])}</span> {escape(self.words[w][2])}</span></div>'
+            f'<span class="n">{escape(self.words[w][0])}</span> {escape(self.words[w][2])} {tags.get(w, "")}</span></div>'
             for w in words[:MAX_WORDS]
         )
         return rows + (f'<div class="n">and {len(words) - MAX_WORDS} more</div>' if len(words) > MAX_WORDS else "")
 
-    def appears_in(self, part, is_open):
+    def appears_in(self, part, is_open, tags={}):
         def block(title, found, html, is_open):
             return (
                 f'<details class="a"{" open" if is_open else ""}><summary>{escape(title)} ({len(found)})</summary>{html}</details>'
@@ -153,7 +171,7 @@ class Index:
             title = f"Kanji with {form}" if form == part else f"Kanji with the form {form}"
             out += block(title, kanji, self.chips(kanji), is_open and form == part)
         words = sorted((w for w in self.words if part in w), key=len) if len(part) == 1 else []
-        return out + block(f"Your words with {part}", words, self.word_list(words), is_open)
+        return out + block(f"Your words with {part}", words, self.word_list(words, tags), is_open)
 
     def html(self, query, picking=False):
         query = query.strip()
@@ -162,19 +180,22 @@ class Index:
         parts, others, words = self.find(query)
         symbol_button = lambda c: f' <button type="button" class="u" data-do="symbol:{escape(c)}">Only the symbol {escape(c)}</button>'
         typed = f"<section>{symbol_button(query)}</section>" if picking and len(query) == 1 and query not in parts else ""
+        config = settings()
+        listed, tags = ("", {}) if picking else self.exact(query, config)
         if typed and not (parts or words):
             return typed
-        if not (parts or words):
+        if not (parts or words or listed):
             return f'<section class="n">Nothing found for “{escape(query)}”.</section>'
         single = parts == [query]  # its words are listed under the kanji itself
-        out = "" if single or not words else f'<section><div class="n">Your words ({len(words)})</div>{self.word_list(words)}</section>'
-        config = settings()
+        out = "" if single or not listed else f"<section>{listed}</section>"
+        out += "" if single or not words else f'<section><div class="n">Your words ({len(words)})</div>{self.word_list(words, tags)}</section>'
         config["dev_mode"] = config["dev_mode"] and not picking  # while picking, parts are links again
         sections = ""
         for part in parts:
             use = f'<div><button type="button" class="u" data-do="pick:{escape(part)}">Use {escape(part)}</button>'
             use += (symbol_button(part) if len(part) == 1 else "") + "</div>"
-            extra = self.appears_in(part, len(parts) == 1)
+            extra = self.appears_in(part, len(parts) == 1, tags if single else {})
+            extra += f'<div class="a">{listed}</div>' if single and listed else ""
             sections += section(part, config, extra, is_word=single, top=use if picking else "")
         if others:
             sections += f'<section><div class="n">Similar names ({len(others)})</div>{self.chips(others[:MAX_WORDS])}</section>'

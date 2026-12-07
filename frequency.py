@@ -48,6 +48,16 @@ def readings(word, word_list="global"):
     return sorted(best.items(), key=lambda item: item[1])
 
 
+def matches(query, word_list="global"):
+    """[((word, reading), rank)] for the words written or read exactly like this, the most common first."""
+    data = word_file(word_list)
+    best = {(query, reading): rank for reading, rank in readings(query, word_list)}
+    for hit in re.finditer(rb"," + re.escape(query.encode()) + rb",(\d+)", data):  # とく -> 解く, 得
+        key = data[data.rfind(b"\n", 0, hit.start()) + 1 : hit.start()].decode(), query
+        best[key] = min(int(hit[1]), best.get(key, int(hit[1])))
+    return sorted(best.items(), key=lambda item: item[1])
+
+
 def spelled(text, word_list="global"):
     """The words in a field: 失敗(する) -> 失敗, やはり・やっぱり -> both, ～風に -> 風に."""
     if readings(text, word_list):
