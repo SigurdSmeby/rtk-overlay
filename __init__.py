@@ -47,6 +47,7 @@ from .frequency import SOURCE, WORD_LISTS, kanji_tag, word_rows
 AUTOMATIC_FIELDS = ("Word", "Kanji")  # the first one a note has
 ANSWER_FIELDS = ("Kanji", "Radical")  # here the panel is the answer itself
 OPEN_KEY = "rtk_overlay_open"  # kept in the Anki profile, so it survives restarts
+WORD_KEY = "rtk_overlay_word_open"  # same, for the separate box with the word
 DEV_KEY = "rtk_overlay_dev_view"  # same: which view the dev button was left in
 RTK = {}  # filled by load_data()
 _info = json.loads((Path(__file__).parent / "radicals.json").read_text(encoding="utf8"))
@@ -228,7 +229,7 @@ def color_of(char, hit):
 
 KANJI = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
 
-DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "kanji_frequency": True, "part_frequency": False, "word_frequency": True, "word_list": "global", "word_box": False, "dev_mode": False, "dev_view": True, "fields": {}}
+DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "kanji_frequency": True, "part_frequency": False, "word_frequency": True, "word_list": "global", "word_box": False, "word_open": True, "dev_mode": False, "dev_view": True, "fields": {}}
 LIMITS = {"width": (200, 2000), "width_min": (150, 2000), "width_percent": (10, 100), "text_size": (10, 30), "stories": (0, 4), "levels": (0, 6)}  # levels 0 = all
 
 STYLE = """<style>
@@ -241,8 +242,8 @@ font-size:var(--f);line-height:1.45;background:#fff;color:#222;border:1px solid 
 #rtk{min-height:0}
 #rtk-word{flex:none;max-height:35vh}
 #rtk:not([open])+#rtk-word{display:none}
-#rtk summary{cursor:pointer;font-size:calc(var(--f)*.87);opacity:.6}
-#rtk:not([open]){width:auto}
+:is(#rtk,#rtk-word) summary{cursor:pointer;font-size:calc(var(--f)*.87);opacity:.6}
+:is(#rtk,#rtk-word):not([open]){width:auto}
 :is(#rtk,#rtk-word) section+section{border-top:1px solid #8886}
 :is(#rtk,#rtk-word) section{padding:10px 0}
 #rtk .k{font-size:calc(var(--f)*2.27);line-height:1.2;margin-right:10px}
@@ -553,7 +554,12 @@ def panel(word, is_open=True, config=DEFAULTS):
     rows = word_rows(word, config["word_list"]) if config["word_frequency"] else ""
     separate = config["word_box"]
     kanji = kanji_panel(word, is_open, config, "" if separate else rows)
-    box = f'<div id="rtk-word">{rows}</div>' if separate and rows and (kanji or is_open) else ""  # a word in kana has no panel to open
+    box = ""
+    if separate and rows and (kanji or is_open):  # a word in kana has no panel to open
+        box = (
+            f'<details id="rtk-word"{" open" if config["word_open"] else ""} onmousedown="{KEEP_FOCUS}"'
+            f' ontoggle="pycmd(&quot;rtk-box:&quot; + this.open)"><summary>Word</summary>{rows}</details>'
+        )
     style = f'--w:{config["width"]}px;--min:{config["width_min"]}px;--pct:{config["width_percent"]}vw;--f:{config["text_size"]}px'
     return f'<div id="rtk-side" class="{config["side"]}" style="{style}">{kanji}{box}</div>' if kanji or box else ""
 
@@ -588,6 +594,7 @@ def settings():
     config["open_only_on_answer"] = saved.get("open_only_on_answer") is True
     config["dev_mode"] = saved.get("dev_mode") is True
     config["dev_view"] = mw.pm.profile.get(DEV_KEY, True)
+    config["word_open"] = mw.pm.profile.get(WORD_KEY, True)
     for key in ("other_forms", "similar", "kanji_frequency", "part_frequency", "word_frequency", "word_box"):
         config[key] = saved[key] if type(saved.get(key)) is bool else DEFAULTS[key]
     fields = saved.get("fields")
@@ -676,6 +683,9 @@ def on_js_message(handled, message, context):
         }
         # after this message is done: a window must not open inside the web view's own call
         QTimer.singleShot(0, lambda: actions[command](target))
+        return (True, None)
+    if command == "rtk-box":
+        mw.pm.profile[WORD_KEY] = target == "true"
         return (True, None)
     if not message.startswith("rtk:"):
         return handled

@@ -17,10 +17,13 @@ tags=lambda w,**c:m.panel(w,True,{**OFF,"kanji_frequency":False,**c}).count("in 
 K="すみません"; assert 'id="rtk"' in m.panel(K,False,C) and not m.panel(K,True,OFF) and 'id="rtk"' not in m.panel(K,True,SEP) and "rtk-word" in m.panel(K,True,SEP) and not m.panel(K,False,SEP) and not m.panel("",True,C)
 assert 'class="p fw"' not in m.panel("疒",True,C) and "Not in the frequency list" in m.panel("勝勝勝",True,C) and "<b>" not in f.word_rows("<b>x")
 A=f.readings("隊長","anime"); assert A and A[0][1]!=f.readings("隊長")[0][1] and f"#{A[0][1]}<" in m.panel("隊長",True,{**C,"word_list":"anime"}) and m.panel("隊長",True,C)!=m.panel("隊長",True,{**C,"word_list":"anime"}); print("隊長",f.readings("隊長"),A)
+assert '<details id="rtk-word" open' in m.panel("勝つ",True,SEP) and '<details id="rtk-word" onmouse' in m.panel("勝つ",True,{**SEP,"word_open":False})
 class AM: getConfig=lambda s,n:s.c
 m.mw.addonManager=AM(); m.mw.pm=AM(); m.mw.pm.profile={}
 for bad,want in (({},"global"),({"word_list":"anime"},"anime"),({"word_list":"x"},"global"),({"word_list":[]},"global")): m.mw.addonManager.c=bad; assert m.settings()["word_list"]==want
+m.mw.addonManager.c={}; assert m.settings()["word_open"]
+for x in ("false","true","false"): assert m.on_js_message((False,None),"rtk-box:"+x,None)==(True,None) and m.settings()["word_open"]==(x=="true") and m.OPEN_KEY not in m.mw.pm.profile
 t=time.time(); f.readings("どっきょぼう"); print("slowest lookup ms",round(1000*(time.time()-t)))
-for name,w,c in (("","勝つ",C),("-all","勝つ",{**SEP,"part_frequency":True}),("-kana",K,C)):
+for name,w,c in (("","勝つ",C),("-all","勝つ",{**SEP,"part_frequency":True}),("-small","勝つ",{**SEP,"word_open":False}),("-kana",K,C)):
     open(O.replace(".html",name+".html"),"w").write('<!doctype html><meta charset=utf8><body class=nightMode style="background:#222;color:#eee;font-family:sans-serif">'+m.STYLE+m.panel(w,True,c))
 print("PASS frequency")
