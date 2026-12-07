@@ -8,31 +8,20 @@ The names come from *Remembering the Kanji* (RTK). All kanji data is in the add-
 
 ## Install
 
-You need a recent version of Anki. The add-on is made and tested with Anki 26.09 on Linux. It should work the same way on Windows, but that hasn't been tested yet.
+1. In Anki, open **Tools > Add-ons** and click **Get Add-ons…**
+2. Paste this code and click **OK**:
 
-### Windows
+   ```
+   192452653
+   ```
 
-1. On this GitHub page, click **Code > Download ZIP**.
-2. Right-click the downloaded file and choose **Extract All**.
-3. Open the extracted folder until you see `__init__.py`. Go one step back and rename the folder that contains it to `rtk_overlay`.
-4. In Anki, open **Tools > Add-ons** and click **View Files** with no add-on selected. This opens the add-on folder, normally `%APPDATA%\Anki2\addons21`.
-5. Move the `rtk_overlay` folder there.
-6. Restart Anki.
+3. Restart Anki.
 
-It is right when this file exists: `addons21\rtk_overlay\__init__.py`
+You can also see it on [AnkiWeb](https://ankiweb.net/shared/info/192452653).
 
-### Linux
+You need a recent version of Anki. The add-on is made and tested with Anki 26.09 on Linux. It should work the same way on Windows and Mac, but that hasn't been tested yet.
 
-```sh
-git clone https://github.com/SigurdSmeby/rtk-overlay.git ~/.local/share/Anki2/addons21/rtk_overlay
-```
-
-Then restart Anki. You can also download the ZIP and follow the Windows steps; the folder is `~/.local/share/Anki2/addons21`.
-
-### Update
-
-- **Installed with git:** run `git pull` in the `rtk_overlay` folder and restart Anki.
-- **Installed from the ZIP:** close Anki and replace all files **except the `user_files` folder**. Your own stories and changes are saved there.
+**Update:** open **Tools > Add-ons** and click **Check for Updates**. Your own stories and changes are kept.
 
 ## The panel
 
