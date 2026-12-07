@@ -1,0 +1,68 @@
+"""How common a word or kanji is.
+
+word_frequency.csv: Word,Form,Rank (the form is the reading); kanji_frequency.csv: Kanji,Rank. 1 is the most common.
+"""
+import re
+from functools import cache
+from html import escape
+from pathlib import Path
+
+HERE = Path(__file__).parent
+RATINGS = ("very common", "common", "less common", "rare", "very rare")
+WORD_STEPS, KANJI_STEPS = (2000, 6000, 15000, 40000), (500, 1000, 2000, 3000)  # the last rank with each rating
+MAX_READINGS = 5
+
+
+@cache
+def word_file():
+    return (HERE / "word_frequency.csv").read_bytes()
+
+
+@cache
+def kanji_ranks():
+    lines = (HERE / "kanji_frequency.csv").read_text(encoding="utf8").splitlines()[1:]
+    return {kanji: int(rank) for kanji, rank in (line.split(",") for line in lines)}
+
+
+def tag(rank, steps):
+    level = sum(rank > step for step in steps)
+    return f'<span class="r f{level}" title="Number {rank} in the frequency list">{RATINGS[level]} · #{rank}</span>'
+
+
+def kanji_tag(char):
+    rank = kanji_ranks().get(char)
+    return " " + tag(rank, KANJI_STEPS) if rank else ""
+
+
+@cache
+def readings(word):
+    """[(reading, rank)], the most common first."""
+    # ponytail: searches the whole file, about 30 ms; an index would be faster but takes 100 MB of memory
+    found = re.findall(rb"\n" + re.escape(word.encode()) + rb",([^,\n]*),(\d+)", word_file())
+    best = {}
+    for reading, rank in found:
+        best[reading.decode()] = min(int(rank), best.get(reading.decode(), int(rank)))
+    return sorted(best.items(), key=lambda item: item[1])
+
+
+def spelled(text):
+    """The words in a field: 失敗(する) -> 失敗, やはり・やっぱり -> both, ～風に -> 風に."""
+    if readings(text):
+        return [text]
+    bare = re.sub(r"[(（].*?[)）]|[~～〜…]", "", text)
+    return list(dict.fromkeys(w.strip() for w in re.split("[・/／、,]", bare) if w.strip()))
+
+
+def word_box(text):
+    """HTML for the box under the panel; "" for a lone kanji or shape that is no word by itself."""
+    rows = ""
+    for word in spelled(text) if text else ():
+        found = readings(word)
+        if not found and len(word) == 1:
+            continue
+        lines = "".join(
+            f'<div class="p"><span class="m">{escape(reading) if reading != word else ""}</span>{tag(rank, WORD_STEPS)}</div>'
+            for reading, rank in found[:MAX_READINGS]
+        )
+        rows += f'<section class="p"><span class="kw" lang="ja">{escape(word)}</span><div class="m" lang="ja">{lines or "<span class=n>Not in the frequency list</span>"}</div></section>'
+    return f'<div id="rtk-word">{rows}</div>' if rows else ""

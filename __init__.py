@@ -40,6 +40,8 @@ from aqt.qt import (
 )
 from aqt.utils import askUser
 
+from .frequency import kanji_tag, word_box
+
 AUTOMATIC_FIELDS = ("Word", "Kanji")  # the first one a note has
 ANSWER_FIELDS = ("Kanji", "Radical")  # here the panel is the answer itself
 LOOKALIKE = {"肉": "月", "匸": "匚"}  # radical -> how it is drawn inside a kanji
@@ -225,30 +227,40 @@ def color_of(char, hit):
 
 KANJI = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
 
-DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "dev_mode": False, "dev_view": True, "fields": {}}
+DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "frequency": True, "dev_mode": False, "dev_view": True, "fields": {}}
 LIMITS = {"width": (200, 2000), "width_min": (150, 2000), "width_percent": (10, 100), "text_size": (10, 30), "stories": (0, 4), "levels": (0, 6)}  # levels 0 = all
 
 STYLE = """<style>
-#rtk{position:fixed;top:12px;right:12px;z-index:9999;box-sizing:border-box;width:min(clamp(var(--min),var(--pct),var(--w)),calc(100vw - 24px));
-max-height:calc(100vh - 24px);overflow:auto;padding:4px 16px;border-radius:10px;text-align:left;
+#rtk-side{position:fixed;top:12px;right:12px;z-index:9999;box-sizing:border-box;width:min(clamp(var(--min),var(--pct),var(--w)),calc(100vw - 24px));
+max-height:calc(100vh - 24px);display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
+#rtk-side.left{right:auto;left:12px;align-items:flex-start}
+#rtk-side>*{pointer-events:auto;width:100%}
+#rtk,#rtk-word{box-sizing:border-box;overflow:auto;padding:4px 16px;border-radius:10px;text-align:left;
 font-size:var(--f);line-height:1.45;background:#fff;color:#222;border:1px solid #ccc;box-shadow:0 4px 18px #0004}
-#rtk.left{right:auto;left:12px}
+#rtk{min-height:0}
+#rtk-word{flex:none;max-height:35vh}
+#rtk:not([open])+#rtk-word{display:none}
 #rtk summary{cursor:pointer;font-size:calc(var(--f)*.87);opacity:.6}
 #rtk:not([open]){width:auto}
-#rtk section+section{border-top:1px solid #8886}
-#rtk section{padding:10px 0}
+:is(#rtk,#rtk-word) section+section{border-top:1px solid #8886}
+:is(#rtk,#rtk-word) section{padding:10px 0}
 #rtk .k{font-size:calc(var(--f)*2.27);line-height:1.2;margin-right:10px}
-#rtk .kw{font-size:calc(var(--f)*1.27);font-weight:700}
-#rtk .p{display:flex;gap:8px;align-items:baseline}
-#rtk .m{flex:1}
+:is(#rtk,#rtk-word) .kw{font-size:calc(var(--f)*1.27);font-weight:700}
+:is(#rtk,#rtk-word) .p{display:flex;gap:8px;align-items:baseline}
+:is(#rtk,#rtk-word) .m{flex:1}
 #rtk .sub{margin-left:11px;padding-left:14px;border-left:2px solid #8885;font-size:calc(var(--f)*.9)}
 #rtk .sub .g{font-size:calc(var(--f)*1.07);min-width:20px}
 #rtk .t{margin-top:6px}
 #rtk .g{font-size:calc(var(--f)*1.33);min-width:24px;text-align:center}
 #rtk .i{width:1em;height:1em;vertical-align:-.12em;fill:currentColor}
 #rtk .i path:not([stroke]){stroke:currentColor;stroke-width:6}
-#rtk .n{opacity:.65}
-#rtk .r{white-space:nowrap;font-size:calc(var(--f)*.73);padding:0 6px;border:1px solid #8888;border-radius:8px}
+:is(#rtk,#rtk-word) .n{opacity:.65}
+:is(#rtk,#rtk-word) .r{white-space:nowrap;font-size:calc(var(--f)*.73);padding:0 6px;border:1px solid #8888;border-radius:8px}
+#rtk-word section{padding:6px 0;gap:14px}
+:is(#rtk,#rtk-word) .f0{border-color:#2e9e5b}
+:is(#rtk,#rtk-word) .f1{border-color:#3b8fd0}
+:is(#rtk,#rtk-word) .f2{border-color:#d19a1c}
+:is(#rtk,#rtk-word) .f3{border-color:#d9663a}
 #rtk button{all:unset;cursor:pointer;white-space:nowrap;font-size:calc(var(--f)*.8);padding:0 6px;border-radius:4px;opacity:.6}
 #rtk button:hover,#rtk button:focus-visible,#rtk button[aria-expanded=true]{background:#8883;opacity:1}
 #rtk button.g,#rtk button.k{padding:0;opacity:1}
@@ -270,7 +282,7 @@ font-size:var(--f);line-height:1.45;background:#fff;color:#222;border:1px solid 
 #rtk .dev{cursor:pointer;outline:1px dashed #c77dff;outline-offset:1px;border-radius:3px}
 #rtk .more{margin-top:8px}
 #rtk [hidden]{display:none}
-.nightMode #rtk{background:#2c2c2c;color:#eee;border-color:#555}
+.nightMode :is(#rtk,#rtk-word){background:#2c2c2c;color:#eee;border-color:#555}
 </style>"""
 
 # Clicking must not move keyboard focus into the panel, or Space would press the button instead of showing the answer.
@@ -542,6 +554,7 @@ def section(char, config, extra="", is_word=False, top=""):
         f'<section><button type="button" class="e" data-do="edit:{escape(char)}" title="Edit story, names and parts">✎</button>'
         + (glyph_html(char, "k") if icon(char) else "")
         + names_html(*white_and_gray(char, names), "kw", dev=parent and char)
+        + (kanji_tag(char) if config["frequency"] else "")
         + top
         + "".join(part_html(p, main_radical, config["levels"], parent=parent) for p in parts)
         + (add_button(char) + revert_button(char) if parent else "")
@@ -561,7 +574,15 @@ def section(char, config, extra="", is_word=False, top=""):
 
 
 def panel(word, is_open=True, config=DEFAULTS):
+    """The panel with the box for the word's frequency under it, which only shows while the panel is open."""
     word = re.sub(r"\[.*?\]", "", strip_html(word)).strip()  # Migaku: 二人[ふたり;a]
+    kanji = kanji_panel(word, is_open, config)
+    box = word_box(word) if config["frequency"] and (kanji or is_open) else ""  # a word in kana has no panel to open
+    style = f'--w:{config["width"]}px;--min:{config["width_min"]}px;--pct:{config["width_percent"]}vw;--f:{config["text_size"]}px'
+    return f'<div id="rtk-side" class="{config["side"]}" style="{style}">{kanji}{box}</div>' if kanji or box else ""
+
+
+def kanji_panel(word, is_open, config):
     chars = list(dict.fromkeys(KANJI.findall(word)))
     if not chars:
         return ""
@@ -572,7 +593,7 @@ def panel(word, is_open=True, config=DEFAULTS):
     tip = "Switch between the dev view and the normal view"
     toggle = f' <button type="button" data-do="devview:" title="{tip}">dev: {view}</button>' if config["dev_mode"] else ""
     return (
-        f'<details id="rtk" class="{config["side"]}" style="--w:{config["width"]}px;--min:{config["width_min"]}px;--pct:{config["width_percent"]}vw;--f:{config["text_size"]}px"'
+        f'<details id="rtk"'
         f'{" open" if is_open else ""} onmousedown="{KEEP_FOCUS}" onclick="{ON_CLICK}" ontoggle="pycmd(&quot;rtk:&quot; + this.open)">'
         f"<summary>RTK{toggle}</summary>{sections}</details>"
     )
@@ -590,7 +611,7 @@ def settings():
     config["open_only_on_answer"] = saved.get("open_only_on_answer") is True
     config["dev_mode"] = saved.get("dev_mode") is True
     config["dev_view"] = mw.pm.profile.get(DEV_KEY, True)
-    for key in ("other_forms", "similar"):
+    for key in ("other_forms", "similar", "frequency"):
         config[key] = saved.get(key) is not False
     fields = saved.get("fields")
     config["fields"] = {k: v for k, v in fields.items() if isinstance(v, str)} if isinstance(fields, dict) else {}
@@ -645,8 +666,8 @@ def refresh(keep_folds=True):
         note, config = card.note(), settings()
         field = linked_field(card.odid or card.did, note, config["fields"])
         html = panel(note[field], False, config) if field in note else ""
-        box = "document.getElementById('rtk')"
-        put = f"() => {{ const open = {box}.open; {box}.outerHTML = {json.dumps(html)}; {box}.open = open; }}"
+        box, side = "document.getElementById('rtk')", "document.getElementById('rtk-side')"
+        put = f"() => {{ const open = {box}.open; {side}.outerHTML = {json.dumps(html)}; {box}.open = open; }}"
         mw.web.eval(f"if ({box}) " + (f"({SWAP})(() => {box}, {put})" if keep_folds else f"({put})()") if html else "")
     if search.window:
         search.window.reload()
@@ -769,6 +790,9 @@ def show_settings():
     similar_box = QCheckBox("Show kanji from my words that are easy to mix up")
     similar_box.setChecked(config["similar"])
     form.addRow(similar_box)
+    frequency_box = QCheckBox("Show how common the word and its kanji are")
+    frequency_box.setChecked(config["frequency"])
+    form.addRow(frequency_box)
     dev_box = QCheckBox("Dev mode: click a part to change it, and log every change")
     dev_box.setToolTip(f"The log is {LOG_FILE}")
     dev_box.setChecked(config["dev_mode"])
@@ -783,7 +807,7 @@ def show_settings():
     if dialog.exec():
         new = {key: box.value() for key, box in numbers.items()}
         new |= {"side": side.currentText().lower(), "open_only_on_answer": answer_box.isChecked()}
-        new |= {"other_forms": forms_box.isChecked(), "similar": similar_box.isChecked(), "dev_mode": dev_box.isChecked()}
+        new |= {"other_forms": forms_box.isChecked(), "similar": similar_box.isChecked(), "frequency": frequency_box.isChecked(), "dev_mode": dev_box.isChecked()}
         chosen = {deck: box.currentData() for deck, box in field_boxes.items()}
         new["fields"] = {k: v for k, v in (config["fields"] | chosen).items() if v is not None}
         mw.addonManager.writeConfig(__name__, new)

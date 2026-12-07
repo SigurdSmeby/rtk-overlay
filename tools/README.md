@@ -15,6 +15,7 @@ OUT=/path/to/output/folder
 
 python3.13 tools/shapes_test.py $ANKI $TEST $OUT/shapes.html
 python3.13 tools/forms_test.py  $ANKI $TEST $OUT/forms.html
+python3.13 tools/frequency_test.py $ANKI $TEST $OUT/frequency.html
 python3.13 tools/edits_test.py  $ANKI $TEST $OUT/a.html tools/strokes.py $OUT/edits.html
 python3.13 tools/search_test.py $ANKI $TEST $OUT/a.html tools/strokes.py $OUT/search.html
 ```

@@ -100,6 +100,7 @@ Open them with **Tools > RTK Overlay settings…**
 - **Stories shown:** how many you see before "More stories".
 - **Levels of parts:** "All" shows everything. With 1 you only see the direct parts, and **+ parts** opens the rest.
 - **Open on the answer, close for the next word:** use this if the panel gives away too much on the question side.
+- **Show how common the word and its kanji are:** a box under the panel with the word's place in a frequency list, for each reading, and a tag on each kanji. 1 is the most common.
 - **Field with the kanji:** which field to use for each deck, or **Off** to hide the panel there.
 
 ## If something is wrong
