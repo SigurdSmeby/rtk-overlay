@@ -1,12 +1,14 @@
 """How common a word or kanji is.
 
 word_frequency.csv: Word,Form,Rank (the form is the reading); kanji_frequency.csv: Kanji,Rank. 1 is the most common.
+They are the Global and Kanji lists from SOURCE.
 """
 import re
 from functools import cache
 from html import escape
 from pathlib import Path
 
+SOURCE = "https://jiten.moe/frequency-dictionaries"
 HERE = Path(__file__).parent
 RATINGS = ("very common", "common", "less common", "rare", "very rare")
 WORD_STEPS, KANJI_STEPS = (2000, 6000, 15000, 40000), (500, 1000, 2000, 3000)  # the last rank with each rating

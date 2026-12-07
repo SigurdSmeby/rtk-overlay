@@ -33,7 +33,7 @@ def visit(k,i,kids,istop):
             if istop: top[i]=(ids,sum(t)-c)
             else: sub[i,ids,sum(t)-c].add(k)
     for n in kids: visit(k,n[0] or n[1][0],n[2],False)
-for k in allk: visit(k,k,m.find_parts(k)[0],True)
+for k in allk: visit(k,k,m.tree(k),True)
 miss=[x for x in sub if x[2]<0]; over=[x for x in sub if x[2]>0]
 f=lambda L:" ".join(f"{i}={p}{d:+d}x{len(sub[i,p,d])}" for i,p,d in sorted(L,key=lambda x:-len(sub[x])))
 print("SUBPARTS missing strokes",len(miss),"\n",f(miss)); print("SUBPARTS too many",len(over),"\n",f(over))

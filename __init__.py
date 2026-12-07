@@ -4,7 +4,7 @@ All kanji data is in the add-on; only your own words are read from your decks.
 stories.json: {kanji: [keyword, [stories], [[direct part, [RTK names]], ...]]}
 A shape without a character has part "" and its own entry under its first RTK name.
 radicals.json: forms {any form of a radical: [main form, meaning]}, e.g. 氵 -> [水, water];
-radical {kanji: its main radical}; also {kanji: [keywords from other RTK editions]};
+also {kanji: [keywords from other RTK editions]};
 spelled {kanji: [other ways the stories write the keyword]}, only used to color it;
 written {name of a part: [other ways the stories write it]}, e.g. spiderman: spider-man;
 second {part: the other name the stories use most, or their main character for it}, e.g. 言: Socrates.
@@ -42,16 +42,15 @@ from aqt.qt import (
 )
 from aqt.utils import askUser
 
-from .frequency import kanji_tag, word_rows
+from .frequency import SOURCE, kanji_tag, word_rows
 
 AUTOMATIC_FIELDS = ("Word", "Kanji")  # the first one a note has
 ANSWER_FIELDS = ("Kanji", "Radical")  # here the panel is the answer itself
-LOOKALIKE = {"肉": "月", "匸": "匚"}  # radical -> how it is drawn inside a kanji
 OPEN_KEY = "rtk_overlay_open"  # kept in the Anki profile, so it survives restarts
 DEV_KEY = "rtk_overlay_dev_view"  # same: which view the dev button was left in
 RTK = {}  # filled by load_data()
 _info = json.loads((Path(__file__).parent / "radicals.json").read_text(encoding="utf8"))
-RADICALS, MAIN_RADICAL, ALSO, SPELLED = (_info[k] for k in ("forms", "radical", "also", "spelled"))
+RADICALS, ALSO, SPELLED = (_info[k] for k in ("forms", "also", "spelled"))
 WRITTEN, SECOND = _info["written"], _info["second"]
 SHAPES = json.loads((Path(__file__).parent / "shapes.json").read_text(encoding="utf8"))
 COLORS = ("main", "part", "")  # in a story: its main name, a name of one of its parts, no color
@@ -303,22 +302,6 @@ def tree(char, above=()):
     ]
 
 
-def find_parts(char):
-    """(tree of parts, the node that is the kanji's main radical)"""
-    top = tree(char)
-    main = lambda g: RADICALS.get(g, (g,))[0]
-    radical = main(MAIN_RADICAL.get(char, ""))
-    if not radical or radical == main(char):
-        return top, None
-    level = top
-    while level:  # outermost match wins
-        for node in level:
-            if main(node[0]) in (radical, LOOKALIKE.get(radical)):
-                return top, node
-        level = [child for node in level for child in node[2]]
-    return top, (radical, [], [])  # not visible in the modern form, e.g. 来 is filed under 人 (from 來)
-
-
 def story_html(stories, char, own=None, dev=False):
     """Stories with the names colored. In dev mode a click on any word changes its color."""
     def word(text, color):
@@ -472,7 +455,7 @@ def add_button(char):
     return f'<button type="button" data-do="part:{escape(char)}&#9;" title="Add a part to {escape(char)}">+ part</button>'
 
 
-def part_html(node, main_radical, config=DEFAULTS, depth=1, parent=None):
+def part_html(node, config=DEFAULTS, depth=1, parent=None):
     """One part with its own parts below it. With a parent (dev mode) a click changes the part."""
     glyph, names, children = node
     times = next((n for n in names if n.startswith("×")), "")  # 林 = 木 ×2
@@ -485,11 +468,10 @@ def part_html(node, main_radical, config=DEFAULTS, depth=1, parent=None):
     dev = f' data-do="part:{escape(parent)}&#9;{escape(part)}" title="Change this part of {escape(parent)}"' if parent else ""
     is_kanji = main_form == glyph and bool(RTK.get(glyph, [""])[0])  # 亻 is only a form of 人
     folded = bool(children) and depth == config["levels"]
-    below = "".join(part_html(c, main_radical, config, depth + 1, parent and part) for c in children)
+    below = "".join(part_html(c, config, depth + 1, parent and part) for c in children)
     return (
         f'<div{" class=t" if depth == 1 else ""}><div class="p">{glyph_html(part) if icon(part) and not parent else f'<span class="g{" dev" if dev else ""}" lang="ja"{dev}>{icon(part) or "?" * bool(parent)}</span>'}'
         + f'<span class="m">{times and f"<b>{times}</b> "}{names_html(white, gray, dev=parent and part)}'
-        + (' <span class="r">main radical</span>' if node is main_radical else "")
         + (kanji_tag(glyph, short=True) if is_kanji and config["part_frequency"] else "")
         + "</span>"
         + (revert_button(part) + add_button(part) if parent else "")
@@ -500,17 +482,6 @@ def part_html(node, main_radical, config=DEFAULTS, depth=1, parent=None):
         + (f'<div class="sub"{" hidden" if folded else ""}>{below}</div>' if children else "")
         + "</div>"
     )
-
-
-def filed_under(parts, node):
-    """Line for a main radical that isn't one of the parts shown."""
-    def shown(level):
-        return any(n is node or shown(n[2]) for n in level)
-
-    if not node or shown(parts):
-        return ""
-    meaning = RADICALS.get(node[0], ("", ""))[1]
-    return f'<div class="t n" lang="ja">Dictionary radical: {escape(node[0])} {escape(meaning)}</div>'
 
 
 def names_of(char):
@@ -553,7 +524,6 @@ def section(char, config, extra="", is_word=False, top=""):
     stories, own = RTK.get(char, ["", [], []])[1], EDITS.get(char, {}).get("story")
     count = max(config["stories"], pinned(char))  # your own story and favorites always show
     shown, more = stories[:count], stories[count:]
-    parts, main_radical = find_parts(char)
     parent = char if config["dev_mode"] and config["dev_view"] else None
     return (
         f'<section><button type="button" class="e" data-do="edit:{escape(char)}" title="Edit story, names and parts">✎</button>'
@@ -561,9 +531,8 @@ def section(char, config, extra="", is_word=False, top=""):
         + names_html(*white_and_gray(char, names), "kw", dev=parent and char)
         + (kanji_tag(char) if config["kanji_frequency"] else "")
         + top
-        + "".join(part_html(p, main_radical, config, parent=parent) for p in parts)
+        + "".join(part_html(p, config, parent=parent) for p in tree(char))
         + (add_button(char) + revert_button(char) if parent else "")
-        + filed_under(parts, main_radical)
         + (other_forms(char) if is_word and config["other_forms"] else "")
         + story_html(shown, char, own, bool(parent))
         + (
@@ -810,11 +779,15 @@ def show_settings():
         "other_forms": check(content, "Show other forms when the kanji is the whole word (人: 亻 𠆢)", "other_forms"),
         "similar": check(content, "Show kanji from my words that are easy to mix up", "similar"),
         "kanji_frequency": check(frequency, "Show how common each kanji is", "kanji_frequency"),
-        "part_frequency": check(frequency, "Also on parts that are kanji themselves", "part_frequency", "Only the number, to save space."),
+        "part_frequency": check(frequency, "Show how common a part is, if it is also a kanji (力 in 勝: #50)", "part_frequency", "Parts that are only a form of a kanji, like 亻, get no number."),
         "word_frequency": check(frequency, "Show how common the word is", "word_frequency", "At the top of the panel, for each reading."),
         "word_box": check(frequency, "Show the word in a separate box under the panel", "word_box"),
         "dev_mode": check(dev, "Click a part to change it, and log every change", "dev_mode", f"The log is {LOG_FILE}"),
     }
+    source = QLabel(f'#1 is the most common. The numbers come from the Global and Kanji lists on <a href="{SOURCE}">jiten.moe</a>.', wordWrap=True)
+    source.setOpenExternalLinks(True)
+    source.setToolTip(SOURCE)
+    frequency.addRow(source)
     checks["word_box"].setEnabled(config["word_frequency"])
     checks["word_frequency"].toggled.connect(checks["word_box"].setEnabled)
     table, field_boxes = field_table(config["fields"])

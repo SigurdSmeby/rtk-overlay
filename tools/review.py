@@ -2,7 +2,7 @@ import sys,json
 src=open(sys.argv[4]).read(); sys.argv=sys.argv[:4]+sys.argv[5:]
 pre=src[:src.index("sub=collections")]; exec(pre)
 out=sys.argv[4]
-m.apply_fixes("忘 = 亡 心\n# x\nbad line\n林 = 木×2"); t=m.find_parts("林")[0]; assert t[0][0]=="木" and "×2" in t[0][1]
+m.apply_fixes("忘 = 亡 心\n# x\nbad line\n林 = 木×2"); t=m.tree("林"); assert t[0][0]=="木" and "×2" in t[0][1]
 times=lambda names:int(next((q[1:] for q in names if q[0]=="×"),1))
 guess={}  # parts KanjiVG doesn't have: what is left of the kanji they are in, so the part is marked and not every kanji with it
 def strokes(i,above=()):
@@ -40,12 +40,12 @@ order+=[p for p,_ in inside.most_common() if p not in word]; seen=set(order)
 order+=[k for k in [*m.PART_NAMES,*m.RTK] if not (k in seen or seen.add(k))]
 cards=[];sus=0
 for k in order:
-    t,r=m.find_parts(k); bad=suspicion(k); sus+=bool(bad)
+    t=m.tree(k); bad=suspicion(k); sus+=bool(bad)
     names=m.names_of(k) or [k if len(k)>1 else "no name"]; kw=names[0]; e=m.escape
     also=f' <span class="n">· {e(", ".join(names[1:]))}</span>' if names[1:] else ""
     group=("m" if k in mine else "")+("p" if k in parts else "")
     head=f'<span class="k">{m.icon(k)}</span><span class="kw">{e(kw)}</span>{also}'
-    cards.append(f'<article data-k="{e(k)}" data-g="{group}" data-s="{e((k+" "+" ".join(names)).lower())}" class="{"sus" if bad else ""}"><label><input type="checkbox"> wrong</label>{f'<details><summary>{head}</summary>{m.story_html(st,k)}</details>' if (st:=m.RTK.get(k,["",[]])[1]) else f"<div>{head}</div>"}{bad and f'<p class="why">{bad}</p>'}{"".join(m.part_html(p,r) for p in t)}{m.filed_under(t,r)}</article>')
+    cards.append(f'<article data-k="{e(k)}" data-g="{group}" data-s="{e((k+" "+" ".join(names)).lower())}" class="{"sus" if bad else ""}"><label><input type="checkbox"> wrong</label>{f'<details><summary>{head}</summary>{m.story_html(st,k)}</details>' if (st:=m.RTK.get(k,["",[]])[1]) else f"<div>{head}</div>"}{bad and f'<p class="why">{bad}</p>'}{"".join(m.part_html(p) for p in t)}</article>')
 tales=json.dumps({k:re.sub(r' data-do="[^"]*" title="[^"]*"',"",real(v[1],k)) for k,v in m.RTK.items() if v[1]},ensure_ascii=False).replace("</","<\\/")
 css=m.STYLE.replace("<style>","").replace("</style>","").replace("#rtk{position:fixed;","#none{").replace("#rtk ","article ")
 open(out,"w").write(f'''<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>RTK parts review</title><style>{css}
