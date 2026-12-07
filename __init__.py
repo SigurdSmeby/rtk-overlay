@@ -36,6 +36,7 @@ from aqt.qt import (
     QTableWidgetItem,
     QTimer,
 )
+from aqt.utils import askUser
 
 AUTOMATIC_FIELDS = ("Word", "Kanji")  # the first one a note has
 ANSWER_FIELDS = ("Kanji", "Radical")  # here the panel is the answer itself
@@ -224,6 +225,8 @@ font-size:var(--f);line-height:1.45;background:#fff;color:#222;border:1px solid 
 .nightMode #rtk .part{color:#85c8f2}
 #rtk .s [data-do]{cursor:pointer}
 #rtk .s [data-do]:hover{outline:1px dashed #c77dff}
+#rtk button.x{color:#c0392b;opacity:1}
+.nightMode #rtk button.x{color:#ff8a7a}
 #rtk .dev{cursor:pointer;outline:1px dashed #c77dff;outline-offset:1px;border-radius:3px}
 #rtk .more{margin-top:8px}
 #rtk [hidden]{display:none}
@@ -372,6 +375,30 @@ def move_name(part, name, shade):
     set_shade(part, name, new, f"name {name}: {shade} -> {new}")
 
 
+def changed():
+    """Everything with a change other than your own story."""
+    return [char for char, edit in EDITS.items() if edit.keys() - {"story"}]
+
+
+def revert(char):
+    """Dev mode: back to the original, but keep the story you wrote."""
+    story = EDITS.get(char, {}).get("story")
+    save_edit(char, {"story": story} if story else {}, "revert")
+
+
+def revert_all():
+    chars = changed()
+    question = f"Revert your changes to {len(chars)} kanji and parts?\n\n{' '.join(chars)}\n\nStories you wrote are kept."
+    if chars and askUser(question, defaultno=True):
+        for char in chars:  # ponytail: reloads the data each time, batch it if hundreds of edits get slow
+            revert(char)
+
+
+def revert_button(char):
+    tip = f"Undo all changes to {escape(char)}, but keep your story"
+    return f'<button type="button" class="x" data-do="revert:{escape(char)}" title="{tip}">revert</button>' if char in changed() else ""
+
+
 def add_button(char):
     return f'<button type="button" data-do="part:{escape(char)}&#9;" title="Add a part to {escape(char)}">+ part</button>'
 
@@ -394,7 +421,7 @@ def part_html(node, main_radical, levels=0, depth=1, parent=None):
         + f'<span class="m">{times and f"<b>{times}</b> "}{names_html(white, gray, dev=parent and part)}'
         + (' <span class="r">main radical</span>' if node is main_radical else "")
         + "</span>"
-        + (add_button(part) if parent else "")
+        + (revert_button(part) + add_button(part) if parent else "")
         + (toggle("+ parts", "sub") if folded else "")
         + (toggle("story", "ps") if stories else "")
         + "</div>"
@@ -463,7 +490,7 @@ def section(char, config, extra="", is_word=False, top=""):
         + names_html(*white_and_gray(char, names), "kw", dev=parent and char)
         + top
         + "".join(part_html(p, main_radical, config["levels"], parent=parent) for p in parts)
-        + (add_button(char) if parent else "")
+        + (add_button(char) + revert_button(char) if parent else "")
         + filed_under(parts, main_radical)
         + (other_forms(char) if is_word and config["other_forms"] else "")
         + story_html(shown, char, own, bool(parent))
@@ -484,7 +511,9 @@ def panel(word, is_open=True, config=DEFAULTS):
     chars = list(dict.fromkeys(KANJI.findall(word)))
     if not chars:
         return ""
-    sections = "".join(section(c, config, is_word=c == word) for c in chars)
+    count = len(changed()) if config["dev_mode"] else 0
+    undo = f'<button type="button" class="x" data-do="revertall:">Revert all changes ({count})</button>' if count else ""
+    sections = undo + "".join(section(c, config, is_word=c == word) for c in chars)
     return (
         f'<details id="rtk" class="{config["side"]}" style="--w:{config["width"]}px;--min:{config["width_min"]}px;--pct:{config["width_percent"]}vw;--f:{config["text_size"]}px"'
         f'{" open" if is_open else ""} onmousedown="{KEEP_FOCUS}" onclick="{ON_CLICK}" ontoggle="pycmd(&quot;rtk:&quot; + this.open)">'
@@ -563,7 +592,7 @@ def refresh():
 
 def on_js_message(handled, message, context):
     command, _, target = message.partition(":")
-    if command in ("rtk-find", "rtk-edit", "rtk-part", "rtk-pick", "rtk-symbol", "rtk-word", "rtk-name", "rtk-newname"):
+    if command in ("rtk-find", "rtk-edit", "rtk-part", "rtk-pick", "rtk-symbol", "rtk-word", "rtk-name", "rtk-newname", "rtk-revert", "rtk-revertall"):
         from . import edit, search
 
         actions = {
@@ -574,6 +603,8 @@ def on_js_message(handled, message, context):
             "rtk-symbol": search.pick_symbol,
             "rtk-name": lambda t: move_name(*t.split("\t")),
             "rtk-newname": edit.show_new_name,
+            "rtk-revert": lambda t: (revert(t), refresh()),
+            "rtk-revertall": lambda t: (revert_all(), refresh()),
             "rtk-word": lambda t: next_color(*t.split("\t")),
         }
         # after this message is done: a window must not open inside the web view's own call

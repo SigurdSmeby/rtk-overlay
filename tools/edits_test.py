@@ -28,6 +28,11 @@ try:
     for want in ("main","part"): m.next_color("誘","Talker"); assert "talker" in red("誘",want),want
     m.next_color("誘","talker"); assert not any("talker" in red("誘",c) for c in ("main","part"))
     m.next_color("誘","enticed"); assert "enticed" in red("誘","part"); m.save_edit("誘",{}); assert "enticed" in red("誘","main")
+    m.save_edit("言",{"symbol":"a","story":"KEEP"}); m.save_edit("禾",{"parts":"木"}); m.save_edit("人",{"story":"S"}); assert set(m.changed())=={"言","禾"}
+    assert "Revert all changes (2)" in P_("誘",dev_mode=True) and P_("誘",dev_mode=True).count('"revert:')==2 and "evert" not in P_("誘")
+    m.revert("言"); assert m.EDITS["言"]=={"story":"KEEP"} and m.symbol("言")=="言"
+    m.askUser=lambda *a,**k:False; m.revert_all(); assert "禾" in m.EDITS
+    m.askUser=lambda *a,**k:True; m.revert_all(); assert m.EDITS=={"言":{"story":"KEEP"},"人":{"story":"S"}} and parts("禾")==["丿","木"]; m.save_edit("言",{}); m.save_edit("人",{}); assert json.dumps(m.RTK,sort_keys=True)==base; print("revert")
     for k in m.RTK:  # coloring never changes the text itself, also in dev mode
         for st in m.RTK[k][1]:
             for dev in (False,True): assert re.sub("<[^>]+>","",m.story_html([st],k,dev=dev))==m.escape(st),(k,st)
