@@ -25,3 +25,5 @@ python3.13 tools/search_test.py $ANKI $TEST $OUT/a.html tools/strokes.py $OUT/se
 ```sh
 python3.13 tools/review.py $ANKI $TEST /path/to/kanjivg/kanji tools/strokes.py user_files/review.html
 ```
+
+To make the file for AnkiWeb, run `./make_ankiaddon.sh` in the add-on folder. It needs `zip` and puts the file in `~/Repos`, or where you say: `./make_ankiaddon.sh /path/to/rtk_overlay.ankiaddon`.
