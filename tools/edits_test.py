@@ -17,10 +17,13 @@ try:
     m.save_edit("角",{}); m.save_edit("亻",{}); assert json.dumps(m.RTK,sort_keys=True)==base; print("reset gives the original")
     m.refresh=lambda:None
     def red(k,c): return {x.lower() for x in re.findall(f'<mark class="{c}"[^>]*>(.*?)</mark>',m.story_html(m.RTK[k][1],k))}
-    assert "enticed" in red("誘","main") and "excel" in red("誘","white") and "words" in red("誘","other") and "spidey" in red("線","other") and "threads" in red("線","white"),(red("誘","white"),red("線","other"))
-    for want in ("main","white","other"): m.next_color("誘","Talker"); assert "talker" in red("誘",want),want
-    m.next_color("誘","talker"); assert not any("talker" in red("誘",c) for c in ("main","white","other"))
-    m.next_color("誘","enticed"); assert "enticed" in red("誘","white"); m.save_edit("誘",{}); assert "enticed" in red("誘","main")
+    assert "enticed" in red("誘","main") and {"excel","excels","words"}<=red("誘","part") and {"spidey","threads"}<=red("線","part")
+    assert m.row_names("言",["say","words","keitai","Socrates"])==(["speech","Socrates"],["say","words","keitai"]),m.row_names("言",["say","words","keitai","Socrates"])
+    assert m.row_names("糸",["thread","spiderman","Spidey","Venom"])==(["thread","spiderman"],["string","Spidey","Venom"]) and m.row_names("口",["mouth"])==(["mouth, opening"],[])
+    m.save_edit("言",{"names":["a","b","c"],"white":2}); assert m.row_names("言",["say"])==(["a","b"],["c"]); m.save_edit("言",{})
+    for want in ("main","part"): m.next_color("誘","Talker"); assert "talker" in red("誘",want),want
+    m.next_color("誘","talker"); assert not any("talker" in red("誘",c) for c in ("main","part"))
+    m.next_color("誘","enticed"); assert "enticed" in red("誘","part"); m.save_edit("誘",{}); assert "enticed" in red("誘","main")
     for k in m.RTK:  # coloring never changes the text itself, also in dev mode
         for st in m.RTK[k][1]:
             for dev in (False,True): assert re.sub("<[^>]+>","",m.story_html([st],k,dev=dev))==m.escape(st),(k,st)

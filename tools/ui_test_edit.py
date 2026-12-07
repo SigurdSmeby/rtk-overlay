@@ -57,15 +57,13 @@ def fill(d,story=None,names=None,parts=None,press="Save"):
 def bad(d):
     def warn(): w=QApplication.activeModalWidget(); log("warning:",w.text()); w.close(); log("still open",d.isVisible(),"file",W()); d.reject()
     QTimer.singleShot(400,warn); fill(d,parts="角 zzz")
-E_="document.querySelector('#rtk [data-edit]')"
-steps=[lambda:mw.resize(1200,900),lambda:rev("note:Manabi Word:悩む"),lambda:None,ans,lambda:None,lambda:p("before"),
- lambda:(dlg(lambda d:fill(d,"My own <b>story</b>\nline two","trouble, worry","忄 ⺍ 凶")),mouse(mw.web,E_)),lambda:None,lambda:None,lambda:p("after edit"),lambda:log("file",W()),
- lambda:(dlg(bad),mouse(mw.web,E_)),lambda:None,lambda:None,
- lambda:mouse(mw.web,"[...document.querySelectorAll('#rtk .p .g')].find(x=>x.textContent=='凶')"),lambda:None,lambda:log("search opened with",rs.window and rs.window.box.text()),lambda:p("search",rs.window.web),
- lambda:(dlg(lambda d:fill(d,names="villain, joker")),mouse(rs.window.web,E_)),lambda:None,lambda:None,lambda:p("search after edit",rs.window.web),lambda:mw.web.evalWithCallback("[...document.querySelectorAll('#rtk .p .m')].map(x=>x.textContent).join(' | ')",lambda r:log("card shows",r)),
- lambda:log("joker finds",rs.window.index.find("joker")[0]),lambda:rs.window.close(),
- lambda:(dlg(lambda d:fill(d,press="Reset")),mouse(mw.web,E_)),lambda:None,lambda:None,lambda:p("after reset"),lambda:log("file",W()),
- lambda:(log("DONE"),mw.close())]
+E_="document.querySelector('#rtk .e')"
+nm=lambda t:mw.web.evalWithCallback("[document.querySelector('#rtk .kw').textContent,[...document.querySelectorAll('#rtk section>.n, #rtk section span.n')].slice(0,1).map(x=>x.textContent).join()]",lambda r:log(t,r))
+def same(d): log("field:",d.findChildren(QLineEdit)[0].text()); fill(d)
+steps=[lambda:mw.resize(1200,900),lambda:rev("note:Manabi Word:糸"),lambda:None,ans,lambda:None,lambda:nm("before"),
+ lambda:(dlg(same),mouse(mw.web,E_)),lambda:None,lambda:None,lambda:log("saved unchanged ->",R.EDITS),
+ lambda:(dlg(lambda d:fill(d,names="thread, Venom · string, web")),mouse(mw.web,E_)),lambda:None,lambda:None,lambda:(nm("after"),log(R.EDITS,R.row_names("糸",["thread"]))),
+ lambda:(dlg(same),mouse(mw.web,E_)),lambda:None,lambda:None,lambda:(dlg(lambda d:fill(d,press="Reset")),mouse(mw.web,E_)),lambda:None,lambda:None,lambda:(nm("reset"),log(R.EDITS)),lambda:(log("DONE"),mw.close())]
 def run(i=0):
     if i>=len(steps): return
     try: steps[i]()

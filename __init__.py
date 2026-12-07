@@ -6,7 +6,8 @@ A shape without a character has part "" and its own entry under its first RTK na
 radicals.json: forms {any form of a radical: [main form, meaning]}, e.g. 氵 -> [水, water];
 radical {kanji: its main radical}; also {kanji: [keywords from other RTK editions]};
 spelled {kanji: [other ways the stories write the keyword]}, only used to color it;
-written {name of a part: [other ways the stories write it]}, e.g. spiderman: spider-man.
+written {name of a part: [other ways the stories write it]}, e.g. spiderman: spider-man;
+second {part: the other name the stories use most, or their main character for it}, e.g. 言: Socrates.
 Sources: structure from github.com/gabor-kovacs/the-kanji-map (built on KanjiVG, CC BY-SA 3.0), checked by
 stroke count and completed by hand; names and stories from github.com/hochanh/rtk-search.
 """
@@ -43,16 +44,15 @@ OPEN_KEY = "rtk_overlay_open"  # kept in the Anki profile, so it survives restar
 RTK = {}  # filled by load_data()
 _info = json.loads((Path(__file__).parent / "radicals.json").read_text(encoding="utf8"))
 RADICALS, MAIN_RADICAL, ALSO, SPELLED = (_info[k] for k in ("forms", "radical", "also", "spelled"))
-WRITTEN = _info["written"]
-# Colors in a story: the main name, the white name of a part, any other name of it. A click in dev mode goes through them.
-COLORS = ("main", "white", "other", "")
+WRITTEN, SECOND = _info["written"], _info["second"]
+COLORS = ("main", "part", "")  # in a story: its main name, a name of one of its parts, no color
 TOO_COMMON = set("of in by if so from to i my you some have be leave past down far air".split())  # part names never colored
 
 USER_FILES = Path(__file__).parent / "user_files"  # Anki keeps this folder when an add-on updates
 FIXES = USER_FILES / "fixes.txt"
 EDITS_FILE = USER_FILES / "my_edits.json"
 LOG_FILE = USER_FILES / "dev_log.jsonl"  # every edit made in dev mode, one JSON object per line
-# Made with the pencil button and in dev mode, only what changed: {kanji or part: {"story": text, "names": [names],
+# Made with the pencil button and in dev mode, only what changed: {kanji or part: {"story": text, "names": [names], "white": how many of them are white,
 # "parts": "亠 𠃊", "symbol": character to show, "colors": {word in its stories: one of COLORS}}}
 EDITS = {}
 PART_NAMES = {}  # every RTK name a part goes by, in any kanji
@@ -121,7 +121,7 @@ def read_edits():
 
 def snapshot(char):
     edit = EDITS.get(char, {})
-    extra = {key: edit.get(key, "") for key in ("story", "symbol", "colors")}
+    extra = {key: edit.get(key, "") for key in ("white", "story", "symbol", "colors")}
     return {"names": names_of(char), "parts": parts_text(char)} | extra
 
 
@@ -162,33 +162,26 @@ def spellings(name, every_form=False):
 def color_pattern(char):
     """Finds the words to color in the stories of char; the name of the group that matched is the color."""
     main = [*names_of(char)[:1], RTK.get(char, [""])[0], *ALSO.get(char, ()), *SPELLED.get(char, ())]
-    white, other = set(), set(names_of(char)[1:])
+    found = set(names_of(char)[1:])
 
     def walk(level, skip=frozenset()):
         for glyph, names, children in level:
-            first, rest = row_names(glyph, names)
-            first = {name.strip() for name in re.split("[,;]", first)}
-            white.update(first - skip)
-            other.update({*rest, *names_of(glyph or names[0])} - first - skip)
+            found.update({*names_of(glyph or names[0]), *(n for n in names if n[0] != "×")} - skip)
             walk(children, {"one", "two"})  # deep inside they are seldom meant
 
     walk(tree(char))
-    usable = lambda names: sorted((n for n in names if n and n.lower() not in TOO_COMMON), key=lambda n: (-len(n), n))
-    known = {n.lower() for n in white}
-    other = usable(x for n in other if n.lower() not in known for x in [n, *WRITTEN.get(n.lower(), ())])
+    part = {x for n in found if n.lower() not in TOO_COMMON for x in [n, *WRITTEN.get(n.lower(), ())]}
     groups = {
         "own": [re.escape(word) for word in sorted(EDITS.get(char, {}).get("colors", {}), key=len, reverse=True)],
         "main": [spellings(name, every_form=True) for name in main],
-        "other2": [spellings(name) for name in other if " " in name],  # "peg leg" before "leg"
-        "white": [spellings(name) for name in usable(white)],
-        "other": [spellings(name) for name in other if " " not in name],
+        "part": [spellings(name) for name in sorted(part, key=lambda n: (-len(n), n))],  # "peg leg" before "leg"
     }
     options = "|".join(f"(?P<{group}>{'|'.join(filter(None, found))})" for group, found in groups.items() if any(found))
     return re.compile(rf"(?<!\w)(?:{options})(?!\w)", re.I) if options else None
 
 
 def color_of(char, hit):
-    return EDITS[char]["colors"][hit[0].lower()] if hit.lastgroup == "own" else hit.lastgroup.rstrip("2")
+    return EDITS[char]["colors"][hit[0].lower()] if hit.lastgroup == "own" else hit.lastgroup
 
 
 KANJI = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
@@ -225,11 +218,9 @@ font-size:var(--f);line-height:1.45;background:#fff;color:#222;border:1px solid 
 #rtk .ps .s{margin:4px 0 6px;font-size:calc(var(--f)*.9)}
 #rtk mark{background:none}
 #rtk .main{color:#b35c00;font-weight:600}
-#rtk .other{color:#a3308a}
-#rtk .white{color:#1a6ca3}
+#rtk .part{color:#1a6ca3}
 .nightMode #rtk .main{color:#f5b04c}
-.nightMode #rtk .other{color:#f08fd8}
-.nightMode #rtk .white{color:#85c8f2}
+.nightMode #rtk .part{color:#85c8f2}
 #rtk .s [data-do]{cursor:pointer}
 #rtk .s [data-do]:hover{outline:1px dashed #c77dff}
 #rtk .dev{cursor:pointer;outline:1px dashed #c77dff;outline-offset:1px;border-radius:3px}
@@ -322,15 +313,33 @@ def toggle(label, target):
     return f'<button type="button" aria-expanded="false" onclick="{js}">{label}</button>'
 
 
+def white_and_gray(part, names):
+    """([white names], [gray names]): first the main name and the main other name, then the rest."""
+    edit, second = EDITS.get(part, {}), SECOND.get(part, "")
+    if edit.get("names"):
+        count = edit.get("white", 1)
+        return edit["names"][:count], edit["names"][count:]
+    if not second or not names or second.lower() == names[0].lower():
+        return names[:1], names[1:]
+    return [names[0], second], [n for n in names[1:] if n.lower() != second.lower()]
+
+
 def row_names(glyph, names):
-    """(white name, [gray names]) of a part in the list."""
-    edited = EDITS.get(glyph or names[0], {}).get("names")
-    if edited:
-        return edited[0], edited[1:]
+    """The white and gray names of a part in the list, the radical's dictionary meaning first."""
+    part, names = glyph or names[0], [n for n in names if n[0] != "×"]
     meaning = RADICALS.get(glyph, ("", ""))[1]
-    known = {m.strip().lower() for m in meaning.split(",")}
-    names = [n for n in names if n[0] != "×" and n.lower() not in known]
-    return (meaning, names) if meaning or not names else (names[0], names[1:])
+    if meaning and part not in SECOND and not EDITS.get(part, {}).get("names"):
+        known = {m.strip().lower() for m in meaning.split(",")}
+        return [meaning], [n for n in names if n.lower() not in known]
+    unique = {}
+    for name in [*(m.strip() for m in re.split("[,;]", meaning) if m.strip()), *names]:
+        unique.setdefault(name.lower(), name)
+    return white_and_gray(part, list(unique.values()))
+
+
+def names_html(white, gray, css=""):
+    rest = f' <span class="n">· {escape(", ".join(gray))}</span>' if gray else ""
+    return f'<span class="{css}">{escape(", ".join(white))}</span>{rest}'
 
 
 def add_button(char):
@@ -341,20 +350,18 @@ def part_html(node, main_radical, levels=0, depth=1, parent=None):
     """One part with its own parts below it. With a parent (dev mode) a click changes the part."""
     glyph, names, children = node
     times = next((n for n in names if n.startswith("×")), "")  # 林 = 木 ×2
-    names = [n for n in names if n != times]
     main_form, meaning = RADICALS.get(glyph, (glyph, ""))
     source = next((g for g in (glyph, main_form if meaning else glyph) if g in RTK and RTK[g][1]), None)
     stories = RTK[source][1] if source else []
     part = glyph or node[1][0]
-    meaning, names = row_names(glyph, names)
+    white, gray = row_names(glyph, node[1])
     own_story = EDITS.get(source, {}).get("story")
     dev = f' data-do="part:{escape(parent)}&#9;{escape(part)}" title="Change this part of {escape(parent)}"' if parent else ""
     folded = bool(children) and depth == levels
     below = "".join(part_html(c, main_radical, levels, depth + 1, parent and part) for c in children)
     return (
         f'<div{" class=t" if depth == 1 else ""}><div class="p">{glyph_html(part) if symbol(part) and not parent else f'<span class="g{" dev" if dev and symbol(part) else ""}" lang="ja"{dev}>{escape(symbol(part))}</span>'}'
-        + f'<span class="m{" dev" if dev else ""}"{dev}>{times and f"<b>{times}</b> "}{escape(meaning)}'
-        + (f' <span class="n">· {escape(", ".join(names))}</span>' if names else "")
+        + f'<span class="m{" dev" if dev else ""}"{dev}>{times and f"<b>{times}</b> "}{names_html(white, gray)}'
         + (' <span class="r">main radical</span>' if node is main_radical else "")
         + "</span>"
         + (add_button(part) if parent else "")
@@ -396,12 +403,8 @@ def other_forms(char):
     rows = ""
     for form, (form_main, _) in RADICALS.items():
         if form_main == main and form != char and PART_NAMES.get(form):
-            first, *rest = names_of(form)
-            rows += (
-                f'<div class="p">{glyph_html(form)}<span class="m">{escape(first)}'
-                + (f' <span class="n">· {escape(", ".join(rest))}</span>' if rest else "")
-                + "</span></div>"
-            )
+            names = names_html(*white_and_gray(form, names_of(form)))
+            rows += f'<div class="p">{glyph_html(form)}<span class="m">{names}</span></div>'
     return f'<div class="t"><span class="n">Other forms</span><div class="sub">{rows}</div></div>' if rows else ""
 
 
@@ -426,8 +429,7 @@ def section(char, config, extra="", is_word=False, top=""):
     return (
         f'<section><button type="button" class="e" data-do="edit:{escape(char)}" title="Edit story, names and parts">✎</button>'
         + (glyph_html(char, "k") if symbol(char) else "")
-        + f'<span class="kw">{escape(names[0])}</span>'
-        + (f' <span class="n">· {escape(", ".join(names[1:]))}</span>' if names[1:] else "")
+        + names_html(*white_and_gray(char, names), "kw")
         + top
         + "".join(part_html(p, main_radical, config["levels"], parent=parent) for p in parts)
         + (add_button(char) if parent else "")
