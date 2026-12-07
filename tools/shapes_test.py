@@ -8,7 +8,7 @@ from xml.dom.minidom import parseString
 used={n[0] for _,_,ps in m.RTK.values() for g,n in ps if not g}
 assert m.SHAPES.keys()<=used,m.SHAPES.keys()-used
 for name,svg in m.SHAPES.items():
-    parseString(svg); k=next(k for k,v in m.RTK.items() if len(k)==1 and any(not g and n[0]==name for g,n in v[2]))
+    parseString(svg); k=next(k for k,v in m.RTK.items() if m.KANJI.fullmatch(k) and any(not g and n[0]==name for g,n in v[2]))
     for dev in (False,True): assert svg in m.panel(k,True,{**m.DEFAULTS,"dev_mode":dev,"similar":False}),(name,k,dev)
     assert svg in m.section(name,{**m.DEFAULTS,"similar":False})
 class IX: word_count={}; names={}

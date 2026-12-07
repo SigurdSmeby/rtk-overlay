@@ -18,10 +18,11 @@ for _ in range(3):  # a guess can make the next one possible
     guess={p:collections.Counter(x).most_common(1)[0][0] for p,x in left.items()}
 VARIES=set("辶者牙及毎神奥离菫曽")  # printed with one stroke more in some kanji: 辶 has one dot or two
 inner=lambda t:{g for g,_,_ in t}|{x for _,_,c in t for x in inner(c)}
+FINE=set("車北巨島釜斎曷灘煉饗墟壺曾靄僅槿")  # checked by hand: parts that share or lose strokes, or an old printed form
 def suspicion(k):
     """Why the direct parts of k can't be right, or "". One stroke too many is fine: parts often share one."""
     kids=m.RTK.get(k,["",[],[]])[2]; v=[(strokes(g or n[0]) or 0)*times(n) for g,n in kids]; c=strokes(k)
-    if not kids or not c or not all(v) or k=="車" or 0<=sum(v)-c<=1: return ""  # 車: 十田十 share one long stroke
+    if not kids or not c or not all(v) or k in FINE or 0<=sum(v)-c<=1: return ""
     d=c-sum(v)
     if d==1 and VARIES&inner(m.tree(k)): return ""
     return f"{abs(d)} stroke{'s' if abs(d)>1 else ''} {'missing' if d>0 else 'too many'}: it has {c}, its parts {sum(v)}"
@@ -48,7 +49,7 @@ css=m.STYLE.replace("<style>","").replace("</style>","").replace("#rtk{position:
 open(out,"w").write(f'''<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>RTK parts review</title><style>{css}
 :root{{color-scheme:light dark}}body{{font:15px/1.45 sans-serif;margin:0}}header{{position:sticky;top:0;background:Canvas;padding:12px 16px;border-bottom:1px solid #8886;display:flex;gap:14px;flex-wrap:wrap;align-items:center;z-index:2}}
 main{{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;padding:16px}}article{{--f:15px;border:1px solid #8886;border-radius:8px;padding:10px 14px;content-visibility:auto;contain-intrinsic-size:270px 200px}}article.sus{{border-color:#d08a20}}article label{{float:right;font-size:13px}}article:has(:checked){{outline:2px solid #c0392b}}article[hidden]{{display:none}}article summary{{font-size:inherit;opacity:1}}.why{{margin:4px 0;color:#b3700a;font-size:13px}}input[type=search]{{font:inherit;padding:4px 8px}}</style>
-<header><b>{len(order)} kanji and parts</b><select id="g" aria-label="Show"><option value="">Everything</option><option value="m">My Manabi kanji and their parts ({len(mine)})</option><option value="p">Only parts ({len(parts)})</option></select><input type="search" id="q" aria-label="Search" placeholder="kanji, part or name"><label><input type="checkbox" id="s" checked> only suspicious ({sus})</label><label><input type="checkbox" id="w"> only marked wrong</label><button id="c">Copy marked kanji</button><span id="n" role="status"></span></header><main>{"".join(cards)}</main>
+<header><b>{len(order)} kanji and parts</b><select id="g" aria-label="Show"><option value="">Everything</option><option value="m">My Manabi kanji and their parts ({len(mine)})</option><option value="p">Only parts ({len(parts)})</option></select><input type="search" id="q" aria-label="Search" placeholder="kanji, part or name"><label><input type="checkbox" id="s"{" checked" if sus else ""}> only suspicious ({sus})</label><label><input type="checkbox" id="w"> only marked wrong</label><button id="c">Copy marked kanji</button><span id="n" role="status"></span></header><main>{"".join(cards)}</main>
 <script>const T={tales};
 const fill=e=>e.querySelectorAll(":scope > [data-st]:empty").forEach(d=>d.innerHTML=T[d.dataset.st]||"");
 document.addEventListener("toggle",e=>fill(e.target),true);
