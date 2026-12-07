@@ -1,6 +1,7 @@
 # Run against the test copy only: it writes and removes user_files/my_edits.json
 import sys,importlib,json
 src=open(sys.argv[4]).read(); exec(src[:src.index("R=m.RADICALS")])
+mw.pm=type("PM",(),{"profile":{}})()
 assert "/scratchpad/" in m.__file__ and not m.EDITS_FILE.exists()
 D=m.DEFAULTS; P_=lambda k,**c:m.panel(k,True,{**D,**c}); parts=lambda k:[g or n[0] for g,n,_ in m.tree(k)]
 base=json.dumps(m.RTK,sort_keys=True)
@@ -33,6 +34,7 @@ try:
     m.revert("言"); assert m.EDITS["言"]=={"story":"KEEP"} and m.symbol("言")=="言"
     m.askUser=lambda *a,**k:False; m.revert_all(); assert "禾" in m.EDITS
     m.askUser=lambda *a,**k:True; m.revert_all(); assert m.EDITS=={"言":{"story":"KEEP"},"人":{"story":"S"}} and parts("禾")==["丿","木"]; m.save_edit("言",{}); m.save_edit("人",{}); assert json.dumps(m.RTK,sort_keys=True)==base; print("revert")
+    on,off,no=P_("誘",dev_mode=True),P_("誘",dev_mode=True,dev_view=False),P_("誘"); assert "dev: on" in on and "newname:" in on and "dev: off" in off and "newname:" not in off and "devview" not in no and off.replace(off[off.index("<summary>RTK")+12:off.index("</summary>")],"",1)==no; print("dev view")
     for k in m.RTK:  # coloring never changes the text itself, also in dev mode
         for st in m.RTK[k][1]:
             for dev in (False,True): assert re.sub("<[^>]+>","",m.story_html([st],k,dev=dev))==m.escape(st),(k,st)

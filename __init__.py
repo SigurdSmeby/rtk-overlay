@@ -42,6 +42,7 @@ AUTOMATIC_FIELDS = ("Word", "Kanji")  # the first one a note has
 ANSWER_FIELDS = ("Kanji", "Radical")  # here the panel is the answer itself
 LOOKALIKE = {"肉": "月", "匸": "匚"}  # radical -> how it is drawn inside a kanji
 OPEN_KEY = "rtk_overlay_open"  # kept in the Anki profile, so it survives restarts
+DEV_KEY = "rtk_overlay_dev_view"  # same: which view the dev button was left in
 RTK = {}  # filled by load_data()
 _info = json.loads((Path(__file__).parent / "radicals.json").read_text(encoding="utf8"))
 RADICALS, MAIN_RADICAL, ALSO, SPELLED = (_info[k] for k in ("forms", "radical", "also", "spelled"))
@@ -188,7 +189,7 @@ def color_of(char, hit):
 
 KANJI = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
 
-DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "dev_mode": False, "fields": {}}
+DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "dev_mode": False, "dev_view": True, "fields": {}}
 LIMITS = {"width": (200, 2000), "width_min": (150, 2000), "width_percent": (10, 100), "text_size": (10, 30), "stories": (0, 4), "levels": (0, 6)}  # levels 0 = all
 
 STYLE = """<style>
@@ -483,7 +484,7 @@ def section(char, config, extra="", is_word=False, top=""):
     count = max(config["stories"], 1 if own else 0)  # your own story always shows
     shown, more = stories[:count], stories[count:]
     parts, main_radical = find_parts(char)
-    parent = char if config["dev_mode"] else None
+    parent = char if config["dev_mode"] and config["dev_view"] else None
     return (
         f'<section><button type="button" class="e" data-do="edit:{escape(char)}" title="Edit story, names and parts">✎</button>'
         + (glyph_html(char, "k") if symbol(char) else "")
@@ -511,13 +512,16 @@ def panel(word, is_open=True, config=DEFAULTS):
     chars = list(dict.fromkeys(KANJI.findall(word)))
     if not chars:
         return ""
-    count = len(changed()) if config["dev_mode"] else 0
+    count = len(changed()) if config["dev_mode"] and config["dev_view"] else 0
     undo = f'<button type="button" class="x" data-do="revertall:">Revert all changes ({count})</button>' if count else ""
     sections = undo + "".join(section(c, config, is_word=c == word) for c in chars)
+    view = "on" if config["dev_view"] else "off"
+    tip = "Switch between the dev view and the normal view"
+    toggle = f' <button type="button" data-do="devview:" title="{tip}">dev: {view}</button>' if config["dev_mode"] else ""
     return (
         f'<details id="rtk" class="{config["side"]}" style="--w:{config["width"]}px;--min:{config["width_min"]}px;--pct:{config["width_percent"]}vw;--f:{config["text_size"]}px"'
         f'{" open" if is_open else ""} onmousedown="{KEEP_FOCUS}" onclick="{ON_CLICK}" ontoggle="pycmd(&quot;rtk:&quot; + this.open)">'
-        f"<summary>RTK{" · dev mode" if config["dev_mode"] else ""}</summary>{sections}</details>"
+        f"<summary>RTK{toggle}</summary>{sections}</details>"
     )
 
 
@@ -532,6 +536,7 @@ def settings():
     config["width_min"] = min(config["width_min"], config["width"])
     config["open_only_on_answer"] = saved.get("open_only_on_answer") is True
     config["dev_mode"] = saved.get("dev_mode") is True
+    config["dev_view"] = mw.pm.profile.get(DEV_KEY, True)
     for key in ("other_forms", "similar"):
         config[key] = saved.get(key) is not False
     fields = saved.get("fields")
@@ -594,9 +599,14 @@ def refresh(keep_folds=True):
         search.window.reload()
 
 
+def toggle_dev_view():
+    mw.pm.profile[DEV_KEY] = not settings()["dev_view"]
+    refresh()
+
+
 def on_js_message(handled, message, context):
     command, _, target = message.partition(":")
-    if command in ("rtk-find", "rtk-edit", "rtk-part", "rtk-pick", "rtk-symbol", "rtk-word", "rtk-name", "rtk-newname", "rtk-revert", "rtk-revertall"):
+    if command in ("rtk-find", "rtk-edit", "rtk-part", "rtk-pick", "rtk-symbol", "rtk-word", "rtk-name", "rtk-newname", "rtk-revert", "rtk-revertall", "rtk-devview"):
         from . import edit, search
 
         actions = {
@@ -609,6 +619,7 @@ def on_js_message(handled, message, context):
             "rtk-newname": edit.show_new_name,
             "rtk-revert": lambda t: (revert(t), refresh()),
             "rtk-revertall": lambda t: (revert_all(), refresh()),
+            "rtk-devview": lambda t: toggle_dev_view(),
             "rtk-word": lambda t: next_color(*t.split("\t")),
         }
         # after this message is done: a window must not open inside the web view's own call
