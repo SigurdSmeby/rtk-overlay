@@ -1,9 +1,9 @@
 """The pencil button: your own story, names and parts for one kanji."""
 from aqt import mw
-from aqt.qt import QApplication, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QPlainTextEdit
+from aqt.qt import QApplication, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QPlainTextEdit, QRadioButton
 from aqt.utils import showWarning
 
-from . import EDITS, PART_NAMES, RADICALS, RTK, names_of, parts_text, refresh, save_edit, white_and_gray
+from . import EDITS, PART_NAMES, RADICALS, RTK, names_of, parts_text, refresh, save_edit, set_shade, white_and_gray
 
 
 def wrong_part(char, text):
@@ -60,6 +60,7 @@ def show_edit(char):
             white, gray = ([n.strip() for n in side.split(",") if n.strip()] for side in (white, gray.replace("·", ",")))
             edit.pop("names", None)
             edit.pop("white", None)
+            edit.pop("shades", None)  # the field already shows them
             if white or gray:
                 edit.update(names=white + gray, white=len(white) if dot and white else 1)
         if parts_now.split() != old_parts.split():
@@ -71,3 +72,24 @@ def show_edit(char):
     reset.clicked.connect(lambda: finish({}))
     story.setFocus()
     dialog.exec()
+
+
+def show_new_name(part):
+    """Dev mode: a completely new name for a kanji or part, white or gray."""
+    dialog = QDialog(QApplication.activeWindow() or mw)
+    dialog.setWindowTitle(f"New name for {part}")
+    form = QFormLayout(dialog)
+    name, white, gray = QLineEdit(), QRadioButton("White"), QRadioButton("Gray")
+    white.setChecked(True)
+    form.addRow("Name:", name)
+    form.addRow("Show it in:", white)
+    form.addRow("", gray)
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+    form.addRow(buttons)
+    buttons.accepted.connect(dialog.accept)
+    buttons.rejected.connect(dialog.reject)
+    name.setFocus()
+    if dialog.exec():
+        shade = "white" if white.isChecked() else "gray"
+        for new in filter(None, (n.strip() for n in name.text().replace("·", ",").split(","))):
+            set_shade(part, new, shade, f"new name {new} ({shade})")

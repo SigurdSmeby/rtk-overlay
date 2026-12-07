@@ -8,3 +8,5 @@
 {"time": "2026-12-07 07:10:02", "kanji": "誘", "action": "color who: white -> other", "colors": {"before": {"who": "white"}, "after": {"who": "other"}}}
 {"time": "2026-12-07 07:10:03", "kanji": "誘", "action": "color who: other -> none", "colors": {"before": {"who": "other"}, "after": {"who": ""}}}
 {"time": "2026-12-07 07:12:55", "kanji": "", "action": "all edits above were tests and have been reverted: 試, 誘"}
+{"time": "2026-12-07 07:17:42", "kanji": "言", "action": "show 言 as a (clicked in 誘)", "symbol": {"before": "", "after": "a"}}
+{"time": "2026-12-07 07:23:43", "kanji": "言", "action": "test reverted: 言 is shown as 言 again", "symbol": {"before": "a", "after": ""}}

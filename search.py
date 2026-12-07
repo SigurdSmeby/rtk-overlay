@@ -291,6 +291,11 @@ def start_pick(char, part):
     window.look_up("")
 
 
+def show_symbol(part, char, kanji):
+    edit = {key: value for key, value in EDITS.get(part, {}).items() if key != "symbol"}
+    save_edit(part, edit if char == part else edit | {"symbol": char}, f"show {part} as {char} (clicked in {kanji})")
+
+
 def pick_symbol(char):
     """Keep the part and its name, but show this character for it everywhere."""
     if not (window and window.pick and len(char) == 1):
@@ -299,8 +304,7 @@ def pick_symbol(char):
     if not part:
         tooltip("Choose a part first: a symbol belongs to a part that is already there.", parent=window)
         return
-    edit = {key: value for key, value in EDITS.get(part, {}).items() if key != "symbol"}
-    save_edit(part, edit if char == part else edit | {"symbol": char}, f"show {part} as {char} (clicked in {kanji})")
+    show_symbol(part, char, kanji)
     window.end_pick()
     refresh()
 
@@ -329,6 +333,8 @@ def finish_pick(new):
     else:
         del items[at]
         action = f"remove {part}"
+    if EDITS.get(new, {}).get("symbol") and len(new) == 1:  # the button said this character, so show it
+        show_symbol(new, new, char)
     if " ".join(items) != parts_text(char):
         save_edit(char, EDITS.get(char, {}) | {"parts": " ".join(items)}, action)
     window.end_pick()

@@ -19,7 +19,11 @@ try:
     def red(k,c): return {x.lower() for x in re.findall(f'<mark class="{c}"[^>]*>(.*?)</mark>',m.story_html(m.RTK[k][1],k))}
     assert "enticed" in red("誘","main") and {"excel","excels","words"}<=red("誘","part") and {"spidey","threads"}<=red("線","part")
     assert m.row_names("言",["say","words","keitai","Socrates"])==(["speech","Socrates"],["say","words","keitai"]),m.row_names("言",["say","words","keitai","Socrates"])
-    assert m.row_names("糸",["thread","spiderman","Spidey","Venom"])==(["thread","spiderman"],["string","Spidey","Venom"]) and m.row_names("口",["mouth"])==(["mouth, opening"],[])
+    assert m.row_names("糸",["thread","spiderman","Spidey","Venom"])==(["thread","spiderman"],["string","Spidey","Venom"]) and m.row_names("口",["mouth"])==(["mouth","opening"],[])
+    rn=lambda:m.row_names("言",["say","words","keitai","Socrates"])
+    m.move_name("言","words","gray"); assert rn()==(["speech","Socrates","words"],["say","keitai"]); m.move_name("言","words","white"); assert "words" in rn()[1]
+    m.set_shade("言","talking","white","new"); m.move_name("言","speech","white"); assert rn()[0]==["Socrates","talking"] and "speech" in rn()[1],rn()
+    assert "talking" in m.names_of("言") and "talking" in m.color_pattern("誘").pattern and "talking" in P_("誘"); m.save_edit("言",{}); assert rn()[0]==["speech","Socrates"]
     m.save_edit("言",{"names":["a","b","c"],"white":2}); assert m.row_names("言",["say"])==(["a","b"],["c"]); m.save_edit("言",{})
     for want in ("main","part"): m.next_color("誘","Talker"); assert "talker" in red("誘",want),want
     m.next_color("誘","talker"); assert not any("talker" in red("誘",c) for c in ("main","part"))

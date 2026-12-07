@@ -53,6 +53,7 @@ FIXES = USER_FILES / "fixes.txt"
 EDITS_FILE = USER_FILES / "my_edits.json"
 LOG_FILE = USER_FILES / "dev_log.jsonl"  # every edit made in dev mode, one JSON object per line
 # Made with the pencil button and in dev mode, only what changed: {kanji or part: {"story": text, "names": [names], "white": how many of them are white,
+# "shades": {name moved or added in dev mode: "white" or "gray"},
 # "parts": "亠 𠃊", "symbol": character to show, "colors": {word in its stories: one of COLORS}}}
 EDITS = {}
 PART_NAMES = {}  # every RTK name a part goes by, in any kanji
@@ -121,8 +122,8 @@ def read_edits():
 
 def snapshot(char):
     edit = EDITS.get(char, {})
-    extra = {key: edit.get(key, "") for key in ("white", "story", "symbol", "colors")}
-    return {"names": names_of(char), "parts": parts_text(char)} | extra
+    extra = {key: edit.get(key, "") for key in ("names", "white", "shades", "story", "symbol", "colors")}
+    return {"parts": parts_text(char)} | extra
 
 
 def save_edit(char, edit, action="edit"):
@@ -313,37 +314,66 @@ def toggle(label, target):
     return f'<button type="button" aria-expanded="false" onclick="{js}">{label}</button>'
 
 
+def shaded(part, white, gray):
+    """The same two lists after the names you moved or added in dev mode."""
+    for name, shade in EDITS.get(part, {}).get("shades", {}).items():
+        if name.lower() in {n.lower() for n in (white if shade == "white" else gray)}:
+            continue
+        white, gray = ([n for n in side if n.lower() != name.lower()] for side in (white, gray))
+        (white if shade == "white" else gray).append(name)
+    return white, gray
+
+
 def white_and_gray(part, names):
     """([white names], [gray names]): first the main name and the main other name, then the rest."""
     edit, second = EDITS.get(part, {}), SECOND.get(part, "")
     if edit.get("names"):
         count = edit.get("white", 1)
-        return edit["names"][:count], edit["names"][count:]
+        return shaded(part, edit["names"][:count], edit["names"][count:])
     if not second or not names or second.lower() == names[0].lower():
-        return names[:1], names[1:]
-    return [names[0], second], [n for n in names[1:] if n.lower() != second.lower()]
+        return shaded(part, names[:1], names[1:])
+    return shaded(part, [names[0], second], [n for n in names[1:] if n.lower() != second.lower()])
 
 
 def row_names(glyph, names):
     """The white and gray names of a part in the list, the radical's dictionary meaning first."""
     part, names = glyph or names[0], [n for n in names if n[0] != "×"]
-    meaning = RADICALS.get(glyph, ("", ""))[1]
-    if meaning and part not in SECOND and not EDITS.get(part, {}).get("names"):
-        known = {m.strip().lower() for m in meaning.split(",")}
-        return [meaning], [n for n in names if n.lower() not in known]
+    meanings = [m.strip() for m in re.split("[,;]", RADICALS.get(glyph, ("", ""))[1]) if m.strip()]
+    if meanings and part not in SECOND and not EDITS.get(part, {}).get("names"):
+        known = {m.lower() for m in meanings}
+        return shaded(part, meanings, [n for n in names if n.lower() not in known])
     unique = {}
-    for name in [*(m.strip() for m in re.split("[,;]", meaning) if m.strip()), *names]:
+    for name in [*meanings, *names]:
         unique.setdefault(name.lower(), name)
     return white_and_gray(part, list(unique.values()))
 
 
-def names_html(white, gray, css=""):
-    rest = f' <span class="n">· {escape(", ".join(gray))}</span>' if gray else ""
-    return f'<span class="{css}">{escape(", ".join(white))}</span>{rest}'
+def names_html(white, gray, css="", dev=None):
+    """Both lists of names. With dev (the part they belong to) a click moves a name to the other list."""
+    def one(name, shade):
+        tip = "Click to make it white or gray"
+        return f'<span class="dev" data-do="name:{escape(dev)}&#9;{escape(name)}&#9;{shade}" title="{tip}">{escape(name)}</span>' if dev else escape(name)
+
+    rest = f' <span class="n">· {", ".join(one(n, "gray") for n in gray)}</span>' if gray else ""
+    add = f' <button type="button" data-do="newname:{escape(dev)}" title="Add a name to {escape(dev)}">+ name</button>' if dev else ""
+    return f'<span class="{css}">{", ".join(one(n, "white") for n in white)}</span>{rest}{add}'
+
+
+def set_shade(part, name, shade, action):
+    edit = EDITS.get(part, {})
+    shades = {n: s for n, s in edit.get("shades", {}).items() if n.lower() != name.lower()}
+    save_edit(part, edit | {"shades": shades | {name: shade}}, action)
+    refresh()
+
+
+def move_name(part, name, shade):
+    """Dev mode: a white name becomes gray and the other way round. shade is the one it has now."""
+    new = "gray" if shade == "white" else "white"
+    set_shade(part, name, new, f"name {name}: {shade} -> {new}")
 
 
 def add_button(char):
-    return f'<button type="button" data-do="part:{escape(char)}&#9;" title="Add a part to {escape(char)}">+ add</button>'
+    return f'<button type="button" data-do="part:{escape(char)}&#9;" title="Add a part to {escape(char)}">+ part</button>'
 
 
 def part_html(node, main_radical, levels=0, depth=1, parent=None):
@@ -360,8 +390,8 @@ def part_html(node, main_radical, levels=0, depth=1, parent=None):
     folded = bool(children) and depth == levels
     below = "".join(part_html(c, main_radical, levels, depth + 1, parent and part) for c in children)
     return (
-        f'<div{" class=t" if depth == 1 else ""}><div class="p">{glyph_html(part) if symbol(part) and not parent else f'<span class="g{" dev" if dev and symbol(part) else ""}" lang="ja"{dev}>{escape(symbol(part))}</span>'}'
-        + f'<span class="m{" dev" if dev else ""}"{dev}>{times and f"<b>{times}</b> "}{names_html(white, gray)}'
+        f'<div{" class=t" if depth == 1 else ""}><div class="p">{glyph_html(part) if symbol(part) and not parent else f'<span class="g{" dev" if dev else ""}" lang="ja"{dev}>{escape(symbol(part) or "?" * bool(parent))}</span>'}'
+        + f'<span class="m">{times and f"<b>{times}</b> "}{names_html(white, gray, dev=parent and part)}'
         + (' <span class="r">main radical</span>' if node is main_radical else "")
         + "</span>"
         + (add_button(part) if parent else "")
@@ -387,12 +417,13 @@ def filed_under(parts, node):
 
 def names_of(char):
     """All names without repeats, the RTK keyword first. If you edited the names, exactly those."""
-    if EDITS.get(char, {}).get("names"):
-        return list(EDITS[char]["names"])
+    edit = EDITS.get(char, {})
+    if edit.get("names"):
+        return list(dict.fromkeys([*edit["names"], *edit.get("shades", ())]))
     keyword = RTK.get(char, [""])[0]
     meanings = re.split("[,;]", RADICALS.get(char, ("", ""))[1])
     unique = {}
-    for name in filter(None, (n.strip() for n in [keyword, *ALSO.get(char, ()), *PART_NAMES.get(char, ()), *meanings])):
+    for name in filter(None, (n.strip() for n in [keyword, *ALSO.get(char, ()), *PART_NAMES.get(char, ()), *meanings, *edit.get("shades", ())])):
         unique.setdefault(name.lower(), name)
     return list(unique.values())
 
@@ -429,7 +460,7 @@ def section(char, config, extra="", is_word=False, top=""):
     return (
         f'<section><button type="button" class="e" data-do="edit:{escape(char)}" title="Edit story, names and parts">✎</button>'
         + (glyph_html(char, "k") if symbol(char) else "")
-        + names_html(*white_and_gray(char, names), "kw")
+        + names_html(*white_and_gray(char, names), "kw", dev=parent and char)
         + top
         + "".join(part_html(p, main_radical, config["levels"], parent=parent) for p in parts)
         + (add_button(char) if parent else "")
@@ -532,7 +563,7 @@ def refresh():
 
 def on_js_message(handled, message, context):
     command, _, target = message.partition(":")
-    if command in ("rtk-find", "rtk-edit", "rtk-part", "rtk-pick", "rtk-symbol", "rtk-word"):
+    if command in ("rtk-find", "rtk-edit", "rtk-part", "rtk-pick", "rtk-symbol", "rtk-word", "rtk-name", "rtk-newname"):
         from . import edit, search
 
         actions = {
@@ -541,6 +572,8 @@ def on_js_message(handled, message, context):
             "rtk-part": lambda t: search.start_pick(*t.split("\t")),
             "rtk-pick": search.finish_pick,
             "rtk-symbol": search.pick_symbol,
+            "rtk-name": lambda t: move_name(*t.split("\t")),
+            "rtk-newname": edit.show_new_name,
             "rtk-word": lambda t: next_color(*t.split("\t")),
         }
         # after this message is done: a window must not open inside the web view's own call
