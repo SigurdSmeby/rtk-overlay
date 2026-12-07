@@ -88,7 +88,7 @@ python3.13 tools/edits_test.py  $ANKI $TEST $OUT/a.html tools/strokes.py $OUT/ed
 python3.13 tools/search_test.py $ANKI $TEST $OUT/a.html tools/strokes.py $OUT/search.html
 ```
 
-`review.html` is one page with every kanji and part, where you can mark wrong ones and copy the list. It marks trees whose stroke count doesn't add up. To build it, unpack the `main` zip from the [KanjiVG releases](https://github.com/KanjiVG/kanjivg/releases) and run:
+`review.html` is one page with every kanji and part, where you can mark wrong ones and copy the list. It opens with only the suspicious ones: kanji and parts whose own direct parts don't add up to the right number of strokes. Click a kanji or part to read its stories. To build it, unpack the `main` zip from the [KanjiVG releases](https://github.com/KanjiVG/kanjivg/releases) and run:
 
 ```sh
 python3.13 tools/review.py $ANKI $TEST /path/to/kanjivg/kanji tools/strokes.py user_files/review.html
