@@ -1,1 +1,13 @@
-{}
+{
+ "曽": {
+  "shades": {
+   "formerly": "white",
+   "increase": "gray"
+  }
+ },
+ "午": {
+  "shades": {
+   "noon": "white"
+  }
+ }
+}
