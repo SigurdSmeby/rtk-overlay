@@ -16,7 +16,9 @@ def svg(c):
 allk=[k for k in m.RTK if len(k)==1 and k in notes]
 word={c for i in mw.col.find_notes("note:Manabi") for c in m.KANJI.findall(mw.col.get_note(i)["Word"])}
 
-MAN={"⺈":2,"⻖":3,"⻏":3,"⺌":3,"⺍":3,"𠂉":2,"龶":4,"龷":4,"䒑":3,"丷":2,"𠆢":2,"㔾":2,"𠂇":2,"氺":5,"⻊":7,"龰":4,"𠫓":4,"𠃊":1,"乚":1,"㡀":8,"㐄":3,"亼":3,"龹":6,"𠃌":1,"𠂆":2,"丆":2,"𧘇":4,"罒":5,"爫":4,"覀":6,"艹":3,"辶":3,"衤":5,"飠":8,"丬":3,"彑":3,"彐":3,"丶":1,"㠯":5,"冎":6,"𡗗":5,"镸":7,"髟":10,"業":13}
+MAN={"⺈":2,"⻖":3,"⻏":3,"⺌":3,"⺍":3,"𠂉":2,"龶":4,"龷":4,"䒑":3,"丷":2,"𠆢":2,"㔾":2,"𠂇":2,"氺":5,"⻊":7,"龰":4,"𠫓":4,"𠃊":1,"乚":1,"㡀":8,"㐄":3,"亼":3,"龹":6,"𠃌":1,"𠂆":2,"丆":2,"𧘇":4,"罒":5,"爫":4,"覀":6,"艹":3,"辶":3,"衤":5,"飠":8,"丬":3,"彑":3,"彐":3,"丶":1,"㠯":5,"冎":6,"𡗗":5,"镸":7,"髟":10,"業":13,
+# drawn shapes without parts of their own
+"key":2,"tail feathers":5,"rag":4,"slingshot":2,"staples":4,"propeller":3,"eels":5,"belt":2,"plow":2,"single gate":4,"chair":1,"sparkler":4,"receipt":3,"staple gun":5,"tub":8,"celery":5}
 def cnt(c):
     if c in MAN: return MAN[c]
     p=pathlib.Path(SV)/f"{ord(c):05x}.svg" if len(c)==1 else None
