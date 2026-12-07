@@ -29,6 +29,7 @@ The panel shows up by itself on cards with a field named `Word`, or `Kanji` if t
 
 From top to bottom you see:
 
+- **The word and its readings**, with how common each one is. #1 is the most common.
 - **The kanji and its names.** White names are the main ones, gray names are extra.
 - **Its parts**, and the parts inside those. Parts that have no character of their own, like "mist" in 朝, are shown as a drawing.
 - **Stories.** The kanji's own name is orange and the names of its parts are blue.
@@ -113,6 +114,7 @@ Open them with **Tools > RTK Overlay settings…**
 
 - Structure: [the-kanji-map](https://github.com/gabor-kovacs/the-kanji-map), built on [KanjiVG](https://kanjivg.tagaini.net) (CC BY-SA 3.0), corrected by hand
 - Names and stories: [rtk-search](https://github.com/hochanh/rtk-search)
+- Frequency: the Global, Anime and Kanji lists from [jiten.moe](https://jiten.moe/frequency-dictionaries)
 - Drawings: [GlyphWiki](https://glyphwiki.org) and strokes from KanjiVG (CC BY-SA 3.0)
 
 *Remembering the Kanji* is by James W. Heisig. The stories were written by other learners, and some are crude.
