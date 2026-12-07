@@ -784,7 +784,7 @@ def show_settings():
         "word_box": check(frequency, "Show the word in a separate box under the panel", "word_box"),
         "dev_mode": check(dev, "Click a part to change it, and log every change", "dev_mode", f"The log is {LOG_FILE}"),
     }
-    source = QLabel(f'#1 is the most common. The numbers come from the Global and Kanji lists on <a href="{SOURCE}">jiten.moe</a>.', wordWrap=True)
+    source = QLabel(f'The numbers come from the Global and Kanji lists on <a href="{SOURCE}">jiten.moe</a>.', wordWrap=True)
     source.setOpenExternalLinks(True)
     source.setToolTip(SOURCE)
     frequency.addRow(source)
