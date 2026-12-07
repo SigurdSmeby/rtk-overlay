@@ -57,7 +57,7 @@ You can type:
 
 The results show the kanji, which other kanji use it, and your own words with it. Click anything to look that up, and **Back** to return.
 
-<img src="images/search.png" alt="Search results for temple" width="480">
+<img src="images/search.png" alt="The search window with 寺: its parts, a story, similar kanji, kanji that use it and words with it" width="480">
 
 ## Your own stories and names
 
