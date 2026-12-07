@@ -14,10 +14,14 @@ h=m.panel("勝つ[かつ;a]",True,SEP); assert h.index("victory")<h.index('id="r
 h=m.panel("勝つ",True,OFF); assert "#537" not in h and "#119" in h and h==m.panel("勝つ",True,{**OFF,"word_box":True})
 assert "#119" not in m.panel("勝つ",True,{**C,"kanji_frequency":False})
 tags=lambda w,**c:m.panel(w,True,{**OFF,"kanji_frequency":False,**c}).count("in the frequency list"); assert tags("勝")==0 and tags("勝",part_frequency=True)==4 and tags("休",part_frequency=True)==1,(tags("勝",part_frequency=True),tags("休",part_frequency=True))
-K="すみません"; assert 'id="rtk"' in m.panel(K,False,C) and not m.panel(K,True,OFF) and 'id="rtk"' not in m.panel(K,True,SEP) and "rtk-word" in m.panel(K,True,SEP) and not m.panel(K,False,SEP) and not m.panel("",True,C)
+K="すみません"; assert 'id="rtk"' in m.panel(K,False,C) and not m.panel(K,True,OFF) and 'id="rtk"' not in m.panel(K,True,SEP) and "rtk-word" in m.panel(K,True,SEP) and m.panel(K,False,SEP)==m.panel(K,True,SEP) and not m.panel("",True,C)
 assert 'class="p fw"' not in m.panel("疒",True,C) and "Not in the frequency list" in m.panel("勝勝勝",True,C) and "<b>" not in f.word_rows("<b>x")
 A=f.readings("隊長","anime"); assert A and A[0][1]!=f.readings("隊長")[0][1] and f"#{A[0][1]}<" in m.panel("隊長",True,{**C,"word_list":"anime"}) and m.panel("隊長",True,C)!=m.panel("隊長",True,{**C,"word_list":"anime"}); print("隊長",f.readings("隊長"),A)
 assert '<details id="rtk-word" open' in m.panel("勝つ",True,SEP) and '<details id="rtk-word" onmouse' in m.panel("勝つ",True,{**SEP,"word_open":False})
+box=lambda h:(" open" in h.split('id="rtk-word"')[1].split(">")[0],"rtk-box" in h)
+assert box(m.panel("勝つ",False,SEP))==(True,True)  # the RTK box being closed changes nothing
+for only,field,answer,want in ((True,"Word",False,(False,False)),(True,"Word",True,(True,True)),(False,"Word",False,(True,True)),(False,"Kanji",False,(False,False)),(False,"Kanji",True,(True,True))):
+    c={**SEP,"open_only_on_answer":only}; m.hide_word(c,field,answer); assert box(m.panel("勝つ",answer,c))==want,(only,field,answer)
 class AM: getConfig=lambda s,n:s.c
 m.mw.addonManager=AM(); m.mw.pm=AM(); m.mw.pm.profile={}
 for bad,want in (({},"global"),({"word_list":"anime"},"anime"),({"word_list":"x"},"global"),({"word_list":[]},"global")): m.mw.addonManager.c=bad; assert m.settings()["word_list"]==want

@@ -241,7 +241,6 @@ max-height:calc(100vh - 24px);display:flex;flex-direction:column;align-items:fle
 font-size:var(--f);line-height:1.45;background:#fff;color:#222;border:1px solid #ccc;box-shadow:0 4px 18px #0004}
 #rtk{min-height:0}
 #rtk-word{flex:none;max-height:35vh}
-#rtk:not([open])+#rtk-word{display:none}
 :is(#rtk,#rtk-word) summary{cursor:pointer;font-size:calc(var(--f)*.87);opacity:.6}
 :is(#rtk,#rtk-word):not([open]){width:auto}
 :is(#rtk,#rtk-word) section+section{border-top:1px solid #8886}
@@ -549,17 +548,15 @@ def section(char, config, extra="", is_word=False, top=""):
 
 
 def panel(word, is_open=True, config=DEFAULTS):
-    """The panel, with how common the word is at the top or in its own box below, which only shows while the panel is open."""
+    """The panel, with how common the word is at the top or in its own box below, which opens and closes by itself."""
     word = re.sub(r"\[.*?\]", "", strip_html(word)).strip()  # Migaku: 二人[ふたり;a]
     rows = word_rows(word, config["word_list"]) if config["word_frequency"] else ""
     separate = config["word_box"]
     kanji = kanji_panel(word, is_open, config, "" if separate else rows)
     box = ""
-    if separate and rows and (kanji or is_open):  # a word in kana has no panel to open
-        box = (
-            f'<details id="rtk-word"{" open" if config["word_open"] else ""} onmousedown="{KEEP_FOCUS}"'
-            f' ontoggle="pycmd(&quot;rtk-box:&quot; + this.open)"><summary>Word</summary>{rows}</details>'
-        )
+    if separate and rows:
+        remember = "" if config["word_open"] is None else ' ontoggle="pycmd(&quot;rtk-box:&quot; + this.open)"'
+        box = f'<details id="rtk-word"{" open" if config["word_open"] else ""} onmousedown="{KEEP_FOCUS}"{remember}><summary>Word</summary>{rows}</details>'
     style = f'--w:{config["width"]}px;--min:{config["width_min"]}px;--pct:{config["width_percent"]}vw;--f:{config["text_size"]}px'
     return f'<div id="rtk-side" class="{config["side"]}" style="{style}">{kanji}{box}</div>' if kanji or box else ""
 
@@ -610,6 +607,12 @@ def linked_field(deck_id, note, fields):
     return next((f for f in AUTOMATIC_FIELDS if f in note), "")
 
 
+def hide_word(config, field, is_answer):
+    """Where the panel waits for the answer, so does the word box: word_open None is closed, and a click is just a peek."""
+    if not is_answer and (config["open_only_on_answer"] or field in ANSWER_FIELDS):
+        config["word_open"] = None
+
+
 def on_card_will_show(text, card, kind):
     note, config = card.note(), settings()
     field = linked_field(card.odid or card.did, note, config["fields"])
@@ -619,6 +622,7 @@ def on_card_will_show(text, card, kind):
     is_open = is_answer if config["open_only_on_answer"] else mw.pm.profile.get(OPEN_KEY, True)
     if field in ANSWER_FIELDS and not is_answer:
         is_open = False
+    hide_word(config, field, is_answer)
     html = panel(note[field], is_open, config)
     return text + STYLE + html if html else text
 
@@ -649,9 +653,13 @@ def refresh(keep_folds=True):
     if card:
         note, config = card.note(), settings()
         field = linked_field(card.odid or card.did, note, config["fields"])
+        hide_word(config, field, mw.reviewer.state == "answer")
         html = panel(note[field], True, config) if field in note else ""
-        box, side = "document.getElementById('rtk')", "document.getElementById('rtk-side')"
-        put = f"() => {{ const open = !{box} || {box}.open; {side}.outerHTML = {json.dumps(html)}; if ({box}) {box}.open = open; }}"
+        box, side, own = (f"document.getElementById('{i}')" for i in ("rtk", "rtk-side", "rtk-word"))
+        put = (
+            f"() => {{ const open = !{box} || {box}.open, word = {own}?.open; {side}.outerHTML = {json.dumps(html)};"
+            f" if ({box}) {box}.open = open; if ({own} && word !== undefined) {own}.open = word; }}"
+        )
         mw.web.eval(f"if ({box}) ({SWAP})(() => {box}, {put})" if keep_folds else f"if ({side}) ({put})()")
     if search.window:
         search.window.reload()
