@@ -136,7 +136,7 @@ Open them with **Tools > RTK Overlay settings…**
 **Kanji**
 
 - **Stories shown:** how many you see before "More stories".
-- **Levels of parts:** "All" shows everything. With 1 you only see the direct parts, and **+ parts** opens the rest.
+- **Levels of parts:** "All" shows everything. With 1 you only see the direct parts, and with 0 only the kanji itself. **+ parts** opens the rest.
 - **Other forms** and **easy to mix up:** turn these lists on or off.
 
 **Frequency**

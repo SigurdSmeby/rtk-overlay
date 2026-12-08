@@ -232,7 +232,7 @@ def color_of(char, hit):
 KANJI = re.compile(r"[㐀-䶿一-鿿豈-﫿\U00020000-\U000323AF]")  # the last range is rare ones, e.g. 𠂉
 
 DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "word_tags": False, "kanji_tags": False, "kanji_decks_only": False, "kanji_decks": None, "kanji_frequency": True, "part_frequency": False, "word_frequency": True, "word_list": "global", "word_box": False, "word_open": True, "dev_mode": False, "dev_view": True, "fields": {}}
-LIMITS = {"width": (200, 2000), "width_min": (150, 2000), "width_percent": (10, 100), "text_size": (10, 30), "stories": (0, 4), "levels": (0, 6)}  # levels 0 = all
+LIMITS = {"width": (200, 2000), "width_min": (150, 2000), "width_percent": (10, 100), "text_size": (10, 30), "stories": (0, 4), "levels": (-1, 6)}  # levels 0 = all, -1 = none
 
 STYLE = """<style>
 #rtk-side{position:fixed;top:12px;right:12px;z-index:9999;box-sizing:border-box;width:min(clamp(var(--min),var(--pct),var(--w)),calc(100vw - 24px));
@@ -543,6 +543,7 @@ def section(char, config, extra="", is_word=False, top=""):
     count = max(config["stories"], pinned(char))  # your own story and favorites always show
     shown, more = stories[:count], stories[count:]
     parent = char if config["dev_mode"] and config["dev_view"] else None
+    parts = "".join(part_html(p, config, parent=parent) for p in tree(char))
     return (
         f'<section><button type="button" class="e" data-do="edit:{escape(char)}" title="Edit story, names and parts">✎</button>'
         + (glyph_html(char, "k") if icon(char) else "")
@@ -550,7 +551,7 @@ def section(char, config, extra="", is_word=False, top=""):
         + (kanji_tag(char) if config["kanji_frequency"] else "")
         + (deck_html(char) if config["kanji_tags"] else "")
         + top
-        + "".join(part_html(p, config, parent=parent) for p in tree(char))
+        + (f'<div><div class="p">{toggle("+ parts", "all")}</div><div class="all" hidden>{parts}</div></div>' if parts and config["levels"] < 0 else parts)
         + (add_button(char) + revert_button(char) if parent else "")
         + (other_forms(char) if is_word and config["other_forms"] else "")
         + story_html(shown, char, own, bool(parent))
@@ -651,7 +652,7 @@ def on_card_will_show(text, card, kind):
 
 # Replaces the panel's content but keeps the scroll position and what you had opened.
 SWAP = """(box, put) => {
-  const all = () => [...box().querySelectorAll("details, .ps, .sub, button[aria-expanded]")];
+  const all = () => [...box().querySelectorAll("details, .ps, .sub, .all, button[aria-expanded]")];
   const top = box().scrollTop, page = scrollY, old = all().map(e => [e.open, e.hidden, e.getAttribute("aria-expanded")]);
   put();
   const now = all();
@@ -816,10 +817,14 @@ def show_settings():
         "width": number(look, "And at most:", "width", " px", 20),
         "text_size": number(look, "Text size:", "text_size", " px"),
         "stories": number(content, "Stories shown:", "stories"),
-        "levels": number(content, "Levels of parts:", "levels"),
     }
-    numbers["levels"].setSpecialValueText("All")
-    numbers["levels"].setToolTip("1 shows only the direct parts. Deeper parts open with the + parts button.")
+    levels = QComboBox()
+    levels.setObjectName("levels")
+    for label, value in [("0", -1), *((str(n), n) for n in range(1, LIMITS["levels"][1] + 1)), ("All", 0)]:
+        levels.addItem(label, value)
+    levels.setCurrentIndex(levels.findData(config["levels"]))
+    levels.setToolTip("0 shows only the kanji, 1 also its direct parts. The + parts button opens the rest.")
+    content.addRow("Levels of parts:", levels)
     side = QComboBox()
     side.addItems(["Right", "Left"])
     side.setCurrentText(config["side"].title())
@@ -874,7 +879,7 @@ def show_settings():
     grid.addWidget(buttons, 3, 0, 1, 2)
     if dialog.exec():
         new = {key: box.value() for key, box in numbers.items()}
-        new |= {"side": side.currentText().lower(), "word_list": word_list.currentData()} | {key: box.isChecked() for key, box in checks.items()}
+        new |= {"levels": levels.currentData(), "side": side.currentText().lower(), "word_list": word_list.currentData()} | {key: box.isChecked() for key, box in checks.items()}
         chosen = {deck: box.currentData() for deck, box in field_boxes.items()}
         new["fields"] = {k: v for k, v in (config["fields"] | chosen).items() if v is not None}
         new["kanji_decks"] = [deck for deck, mark in marks.items() if mark.checkState() == Qt.CheckState.Checked]
