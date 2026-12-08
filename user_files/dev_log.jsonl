@@ -40,3 +40,5 @@
 {"time": "2026-12-07 13:43:28", "kanji": "冋", "action": "name helmet: gray -> white", "shades": {"before": "", "after": {"helmet": "white"}}}
 {"time": "2026-12-07 13:43:29", "kanji": "冋", "action": "name alien: white -> gray", "shades": {"before": {"helmet": "white"}, "after": {"helmet": "white", "alien": "gray"}}}
 {"time": "2026-12-07 13:43:36", "kanji": "冋", "action": "new name hood (white)", "shades": {"before": {"helmet": "white", "alien": "gray"}, "after": {"helmet": "white", "alien": "gray", "hood": "white"}}}
+{"time": "2026-12-08 09:20:27", "kanji": "九", "action": "replace 乙 with 乚", "parts": {"before": "丿 乙", "after": "丿 乚"}}
+{"time": "2026-12-08 09:20:38", "kanji": "九", "action": "add 一", "parts": {"before": "丿 乚", "after": "丿 乚 一"}}
