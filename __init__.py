@@ -227,7 +227,7 @@ def color_of(char, hit):
     return EDITS[char]["colors"][hit[0].lower()] if hit.lastgroup == "own" else hit.lastgroup
 
 
-KANJI = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
+KANJI = re.compile(r"[㐀-䶿一-鿿豈-﫿\U00020000-\U000323AF]")  # the last range is rare ones, e.g. 𠂉
 
 DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "kanji_frequency": True, "part_frequency": False, "word_frequency": True, "word_list": "global", "word_box": False, "word_open": True, "dev_mode": False, "dev_view": True, "fields": {}}
 LIMITS = {"width": (200, 2000), "width_min": (150, 2000), "width_percent": (10, 100), "text_size": (10, 30), "stories": (0, 4), "levels": (0, 6)}  # levels 0 = all
