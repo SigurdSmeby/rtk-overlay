@@ -161,6 +161,34 @@ def word_tag(word):
     return STUDIED if any(any(notes.values()) for notes in word_decks(word).values()) else ""
 
 
+def all_studied():
+    """({kanji or part: studied}, {word: studied}) for everything in your decks, by the same rules as the tags but in one go."""
+    _, alone, inside, _, notes_of = read_decks()
+    marked, only_kanji_decks = marked_decks(), settings()["kanji_decks_only"]
+    in_kanji, in_words, kinds = {}, {}, {}  # {note: studied} for its cards in the kanji decks, and in the others
+    for deck, note, studied in mw.col.db.all(
+        "select case when odid then odid else did end as deck, nid, max(type != 0) from cards group by deck, nid"
+    ):
+        if deck not in kinds:
+            kinds[deck] = in_kanji if is_marked(deck, marked) else in_words
+        kinds[deck][note] = kinds[deck].get(note) or bool(studied)
+
+    def status(*pairs):
+        found = [notes[n] for ids, notes in pairs for n in ids if n in notes]
+        return any(found) if found else None
+
+    chars, words = {}, {}
+    for char in {*alone, *inside, *RADICALS}:
+        own = alone.get(char) or ()
+        pairs = [(own or alone.get(RADICALS.get(char, (char,))[0], ()), in_kanji), (inside.get(char, ()), in_kanji)]
+        if not only_kanji_decks:
+            pairs += [(own, in_words), (inside.get(char, ()), in_words)]
+        chars[char] = status(*pairs)
+    for word in my_words():
+        words[word] = status((notes_of.get(word, ()), in_words))
+    return chars, words
+
+
 @cache
 def shapes():
     """({kanji: itself and all parts in it}, {part: weight}); a part in few kanji weighs more than a common one."""

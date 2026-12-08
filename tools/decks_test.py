@@ -38,6 +38,18 @@ ix=s.Index(); assert "Kanji decks:" in ix.html("勝") and "Not in your decks" in
 cfg["word_tags"]=cfg["kanji_tags"]=True; h=ix.html("齉"); assert h.count(">studied<")==2,text(h); cfg["word_tags"]=cfg["kanji_tags"]=False; assert ">studied<" not in ix.html("齉"); cfg["word_tags"]=cfg["kanji_tags"]=True
 cfg["kanji_decks_only"]=True; print("成功, only kanji decks:",text(m.panel("成功",True,ON))[:70],"| 成",repr(tag("成")),"功",repr(tag("功")),"word",wtag("成功")); cfg["kanji_decks_only"]=False
 t=time.time(); ix.html("人"); print("search 人 ms",int(1000*(time.time()-t))); h=ix.html("龘"); assert h.count(">Words</button>")==2 and h.count(">Two</button>")==1,text(h)
+count=lambda h:dict(re.findall(r"<summary>([^(<]+) \((\d+)\)",h))
+for only in (False,True):  # the lists and the tags must agree
+    cfg["kanji_decks_only"]=only; cs,ws=w.all_studied()
+    for x in {*m.RTK,*m.RADICALS,*cs}: assert bool(cs.get(x))==bool(w.deck_tag(x)),(only,x,cs.get(x),w.deck_tag(x))
+    for x in ix.words: assert bool(ws[x])==bool(w.word_tag(x)),x
+    for q in ("@kanji","@radical","@part","@word","@studied","@new","@kanji @studied","@radical @studied","@radical @new","@studied @new","@studied 寺","@new water","@word @studied 人"):
+        t=time.time(); h=ix.html(q); print(only,q,count(h),int(1000*(time.time()-t)),"ms",len(h)//1000,"kB")
+cfg["kanji_decks_only"]=False
+assert ix.html("@rad")==ix.html("@radicals")==ix.html("＠RADICAL")==ix.html("@radical") and count(ix.html("@radical"))=={"Radicals":"300"}
+assert ix.html("@")==ix.html("@zzz")==ix.html("@kanji @zzz")==s.TAG_HELP and "Nothing found" in ix.html("@kanji qqqq") and "<b>" not in ix.html("@kanji <b>")
+assert "find:持" in ix.html("@kanji 寺") and "find:持" in ix.html("@kanji hold") and count(ix.html("@kanji hold")).keys()=={"Kanji"}
+for n,q in (("tag1","@studied"),("tag2","@radical"),("tag3","")): open(sys.argv[5].replace("decks",n),"w").write('<!doctype html><meta charset=utf8><body class="nightMode night_mode" style="font-family:sans-serif">'+m.STYLE+s.PAGE+"<script>show("+m.json.dumps(ix.html(q)).replace("</","<\\/")+",15)</script>")
 for ch in "勝人扌亻𠂉龹解": print(ch,"|",re.sub("<[^>]+>"," ",w.kanji_decks_html(ch)),"|",tag(ch))
 t=time.time(); m.panel("説明",True,{**D,"word_tags":True,"kanji_tags":True}); print("panel ms with",int(1000*(time.time()-t))); t=time.time(); m.panel("説明",True,D); print("without",int(1000*(time.time()-t)))
 T='<!doctype html><meta charset=utf8><body class=nightMode style="background:#222;color:#eee;font-family:sans-serif">'

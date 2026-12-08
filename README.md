@@ -74,6 +74,19 @@ You can type:
 - a kanji or part: `解` or `氵`
 - a name in English: `water` or `temple`
 
+- a tag, to list everything of one kind:
+
+| Tag | Shows |
+|---|---|
+| `@kanji` | all kanji, the most common first |
+| `@radical` | all radicals and their other forms |
+| `@part` | everything that is a part of a kanji |
+| `@word` | all your words |
+| `@studied` | what you have studied |
+| `@new` | what is in your decks, but not studied yet |
+
+You can use several tags together, or tags with text: `@kanji @studied`, `@new water`, or `@studied 寺` for what you have studied with 寺 in it. The start of a tag is enough, like `@rad`.
+
 The results show the kanji, which other kanji use it, and your own words with it and how common they are. If you type a Japanese word, you also get up to five words from the frequency list that you have no card for. They must be written or read exactly like what you typed. Behind each of your words are the decks it is in, and above the list the kanji decks that have the kanji. Click a deck to open the card in Anki's browser. Click anything to look that up, and **Back** to return.
 
 <img src="images/search.png" alt="The search window with 寺: its parts, a story, similar kanji, kanji that use it and words with it" width="480">

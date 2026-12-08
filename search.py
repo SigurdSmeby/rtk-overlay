@@ -29,8 +29,8 @@ from . import (
     settings,
     tree,
 )
-from .frequency import WORD_STEPS, bare, matches, ranks_of, tag
-from .words import kanji_decks_html, my_words, read_decks, word_links, word_tag
+from .frequency import WORD_STEPS, bare, kanji_ranks, matches, ranks_of, tag
+from .words import all_studied, kanji_decks_html, my_words, read_decks, word_links, word_tag
 
 KANA = re.compile(r"[ぁ-ヿ]")
 MAX_SECTIONS, MAX_WORDS, MAX_MATCHES = 6, 100, 5
@@ -54,9 +54,23 @@ function show(html, size, keep) {
   box.style.setProperty("--f", size + "px"); box.innerHTML = html; scrollTo(0, 0); }
 </script>""".replace("ON_CLICK", ON_CLICK).replace("SWAP_JS", SWAP)
 
+TAGS = {
+    "kanji": "all kanji, the most common first",
+    "radical": "all radicals and their other forms",
+    "part": "everything that is a part of a kanji",
+    "word": "all your words",
+    "studied": "what you have studied",
+    "new": "what is in your decks, but not studied yet",
+}
+TAG = re.compile(r"[@＠](\w*)")
+TAG_HELP = (
+    '<section><div class="n">Search with tags:</div>'
+    + "".join(f'<div class="w"><button type="button" class="deck" data-do="find:@{t}">@{t}</button><span class="n">{text}</span></div>' for t, text in TAGS.items())
+    + '<div class="n">Use several together, or with text: @kanji @studied, @new water, @studied 寺</div></section>'
+)
 HELP = (
     '<section class="n">Type a word (解く, とく), a kanji or part (解, 氵), or a name in English '
-    "(water, Socrates). Click anything in the results to look that up.</section>"
+    "(water, Socrates). Click anything in the results to look that up.</section>" + TAG_HELP
 )
 
 
@@ -188,10 +202,52 @@ class Index:
         decks = kanji_decks_html(part) if len(part) == 1 else ""
         return out + (block(f"Your words with {part}", words, decks + self.word_list(words), is_open) or f'<div class="a">{decks}</div>')
 
+    def tagged(self, query):
+        """Everything with the @tags in the query, and that fits the rest of its text."""
+        typed = [t.lower() for t in TAG.findall(unicodedata.normalize("NFKC", query))]
+        tags = {next((t for t in TAGS if typed_tag and (t + "s").startswith(typed_tag)), None) for typed_tag in typed}  # @rad and @radicals too
+        if None in tags:
+            return TAG_HELP
+        text = TAG.sub(" ", query).strip()
+        often_used = lambda p: (-len(self.used_in.get(p, ())), p)
+        ranks = kanji_ranks()
+        groups = {
+            "kanji": sorted((k for k, row in RTK.items() if row[0] and KANJI.fullmatch(k)), key=lambda k: (ranks.get(k, len(ranks) + 1), k)),
+            "radical": sorted(RADICALS, key=often_used),
+            "part": sorted(self.used_in, key=often_used),
+            "word": sorted(self.words, key=lambda w: (len(w), w)),
+        }
+        # without a kind: all of them, but the radicals are parts too
+        groups = {kind: found for kind, found in groups.items() if kind in tags or not tags & groups.keys() and kind != "part"}
+        if tags & {"studied", "new"}:
+            chars, words = all_studied()
+            wanted = {tag == "studied" for tag in tags & {"studied", "new"}}
+            groups = {kind: [x for x in found if (words if kind == "word" else chars).get(x) in wanted] for kind, found in groups.items()}
+        if text:
+            parts, others, words = self.find(text)
+            fits = {*parts, *others, *self.used_in.get(text, ())}  # @kanji 寺: also the kanji with 寺 in them
+            groups = {kind: [x for x in found if x in (set(words) if kind == "word" else fits)] for kind, found in groups.items()}
+        titles = {"kanji": "Kanji", "radical": "Radicals", "part": "Parts", "word": "Your words"}
+        out = ""
+        for kind, found in groups.items():
+            if found:
+                shown = self.chips(found) if kind != "word" else self.word_list(found) if len(found) <= MAX_WORDS else self.word_chips(found)
+                out += f'<section><details open><summary>{titles[kind]} ({len(found)})</summary>{shown}</details></section>'
+        return out or f'<section class="n">Nothing found for “{escape(query)}”.</section>'
+
+    def word_chips(self, words):
+        """Only the words, for a long list. Hold the mouse over one for its reading and meaning."""
+        return "".join(
+            f'<button type="button" class="c" lang="ja" data-do="find:{escape(w)}" title="{escape(" · ".join(filter(None, (self.words[w][0], self.words[w][2]))))}">{escape(w)}</button> '
+            for w in words
+        )
+
     def html(self, query, picking=False):
         query = query.strip()
         if not query:
             return HELP
+        if TAG.search(query):
+            return self.tagged(query)
         parts, others, words = self.find(query)
         symbol_button = lambda c: f' <button type="button" class="u" data-do="symbol:{escape(c)}">Only the symbol {escape(c)}</button>'
         typed = f"<section>{symbol_button(query)}</section>" if picking and len(query) == 1 and query not in parts else ""
@@ -227,7 +283,7 @@ class SearchWindow(QDialog):
         self.resize(560, 760)
         self.index, self.history = Index(), []
         self.pick = None  # (kanji, its part to replace or "" to add one, search text to go back to or None)
-        self.box = QLineEdit(placeholderText="Word, kanji, part or name")
+        self.box = QLineEdit(placeholderText="Word, kanji, part, name or @tag")
         self.box.setClearButtonEnabled(True)
         self.back = QPushButton("Back", autoDefault=False, enabled=False)
         self.back.clicked.connect(self.go_back)
