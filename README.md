@@ -135,6 +135,7 @@ Open them with **Tools > RTK Overlay settings…**
 **Decks**
 
 - **Which words and kanji I have studied:** puts a tag on words and kanji, in the panel and in the search. A kanji gets **studied** if you have studied a word with it, and **kanji** if you have only studied it in a kanji or radical deck. A word gets **studied** if you have studied a card for it.
+- **For kanji, only count decks marked as kanji/radicals:** then a kanji gets **studied** only if you have studied it in one of those decks, and words with it don't count. Words keep their own tag.
 - **Kanji/radicals:** mark the decks that teach single kanji or radicals. Decks with a `Kanji` or `Radical` field are marked from the start.
 - **Field with the kanji:** which field to use for each deck, or **Off** to hide the panel there.
 

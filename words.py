@@ -119,8 +119,13 @@ def show_cards(deck, notes):
 
 
 def deck_tag(char):
-    """studied if you have studied a word with this kanji, kanji if you have only studied it in a kanji deck."""
+    """studied if you have studied a word with this kanji, kanji if you have only studied it in a kanji deck.
+
+    With the setting kanji_decks_only: studied if you have studied it in a kanji deck, words don't count.
+    """
     where = {is_kanji for _, is_kanji, _, notes in in_decks(char) if any(notes.values())}
+    if settings()["kanji_decks_only"]:
+        return STUDIED if True in where else ""
     if not where:
         return ""
     return STUDIED if False in where else ' <span class="r" title="Studied in a kanji deck, but not in a word">kanji</span>'

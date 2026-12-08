@@ -230,7 +230,7 @@ def color_of(char, hit):
 
 KANJI = re.compile(r"[㐀-䶿一-鿿豈-﫿\U00020000-\U000323AF]")  # the last range is rare ones, e.g. 𠂉
 
-DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "deck_tags": False, "kanji_decks": None, "kanji_frequency": True, "part_frequency": False, "word_frequency": True, "word_list": "global", "word_box": False, "word_open": True, "dev_mode": False, "dev_view": True, "fields": {}}
+DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "deck_tags": False, "kanji_decks_only": False, "kanji_decks": None, "kanji_frequency": True, "part_frequency": False, "word_frequency": True, "word_list": "global", "word_box": False, "word_open": True, "dev_mode": False, "dev_view": True, "fields": {}}
 LIMITS = {"width": (200, 2000), "width_min": (150, 2000), "width_percent": (10, 100), "text_size": (10, 30), "stories": (0, 4), "levels": (0, 6)}  # levels 0 = all
 
 STYLE = """<style>
@@ -610,7 +610,7 @@ def settings():
     config["dev_mode"] = saved.get("dev_mode") is True
     config["dev_view"] = mw.pm.profile.get(DEV_KEY, True)
     config["word_open"] = mw.pm.profile.get(WORD_KEY, True)
-    for key in ("other_forms", "similar", "deck_tags", "kanji_frequency", "part_frequency", "word_frequency", "word_box"):
+    for key in ("other_forms", "similar", "deck_tags", "kanji_decks_only", "kanji_frequency", "part_frequency", "word_frequency", "word_box"):
         config[key] = saved[key] if type(saved.get(key)) is bool else DEFAULTS[key]
     marked = saved.get("kanji_decks")
     config["kanji_decks"] = [d for d in marked if isinstance(d, str)] if isinstance(marked, list) else None
@@ -832,6 +832,9 @@ def show_settings():
         "deck_tags": check(
             decks, "Show which words and kanji I have studied", "deck_tags", "studied: the word, or a word with the kanji. kanji: only studied in a deck marked as kanji/radicals."
         ),
+        "kanji_decks_only": check(
+            decks, "For kanji, only count decks marked as kanji/radicals", "kanji_decks_only", "When off, a kanji is also studied if you have studied a word with it."
+        ),
         "dev_mode": check(dev, "Click a part to change it, and log every change", "dev_mode", f"The log is {LOG_FILE}"),
     }
     word_list = QComboBox()
@@ -846,6 +849,8 @@ def show_settings():
     source.setOpenExternalLinks(True)
     source.setToolTip(SOURCE)
     frequency.addRow(source)
+    checks["kanji_decks_only"].setEnabled(config["deck_tags"])
+    checks["deck_tags"].toggled.connect(checks["kanji_decks_only"].setEnabled)
     checks["word_box"].setEnabled(config["word_frequency"])
     checks["word_frequency"].toggled.connect(checks["word_box"].setEnabled)
     from .words import marked_decks, read_decks
