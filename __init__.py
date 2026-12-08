@@ -260,6 +260,8 @@ font-size:var(--f);line-height:1.45;background:#fff;color:#222;border:1px solid 
 :is(#rtk,#rtk-word) .r{white-space:nowrap;font-size:calc(var(--f)*.73);padding:0 6px;border:1px solid #8888;border-radius:8px}
 #rtk-word section{padding:6px 0}
 :is(#rtk,#rtk-word) .fw{gap:14px}
+:is(#rtk,#rtk-word) .fw .kw{flex:none;max-width:50%}
+:is(#rtk,#rtk-word) .fw .p{flex-wrap:wrap;row-gap:0}
 #rtk .have{border-color:#2e9e5b;color:#2e7d4f}
 .nightMode #rtk .have{color:#7fd6a0}
 :is(#rtk,#rtk-word) .f0{border-color:#2e9e5b}
