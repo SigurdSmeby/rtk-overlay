@@ -232,7 +232,7 @@ def color_of(char, hit):
 KANJI = re.compile(r"[㐀-䶿一-鿿豈-﫿\U00020000-\U000323AF]")  # the last range is rare ones, e.g. 𠂉
 
 DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "word_tags": False, "kanji_tags": False, "kanji_decks_only": False, "kanji_decks": None, "kanji_frequency": True, "part_frequency": False, "word_frequency": True, "word_list": "global", "word_box": False, "word_open": True, "dev_mode": False, "dev_view": True, "fields": {}}
-LIMITS = {"width": (200, 2000), "width_min": (150, 2000), "width_percent": (10, 100), "text_size": (10, 30), "stories": (0, 4), "levels": (-1, 6)}  # levels 0 = all, -1 = none
+LIMITS = {"width": (200, 2000), "width_min": (150, 2000), "width_percent": (10, 100), "text_size": (10, 30), "stories": (-1, 4), "levels": (-1, 6)}  # stories -1 = all; levels 0 = all, -1 = none
 
 STYLE = """<style>
 #rtk-side{position:fixed;top:12px;right:12px;z-index:9999;box-sizing:border-box;width:min(clamp(var(--min),var(--pct),var(--w)),calc(100vw - 24px));
@@ -540,7 +540,7 @@ def section(char, config, extra="", is_word=False, top=""):
     """One kanji, part or named shape: keyword, parts and stories. Its other forms only if it is the whole word."""
     names = names_of(char) or ["not in RTK"]
     stories, own = RTK.get(char, ["", [], []])[1], EDITS.get(char, {}).get("story")
-    count = max(config["stories"], pinned(char))  # your own story and favorites always show
+    count = len(stories) if config["stories"] < 0 else max(config["stories"], pinned(char))  # your own story and favorites always show
     shown, more = stories[:count], stories[count:]
     parent = char if config["dev_mode"] and config["dev_view"] else None
     parts = "".join(part_html(p, config, parent=parent) for p in tree(char))
@@ -800,6 +800,17 @@ def show_settings():
         form.addRow(label, box)
         return box
 
+    def number_list(form, label, key, none, everything, tip):
+        """0, 1, 2 … All; none and everything are the values saved for 0 and All."""
+        box = QComboBox()
+        box.setObjectName(key)
+        for text, value in [("0", none), *((str(n), n) for n in range(1, LIMITS[key][1] + 1)), ("All", everything)]:
+            box.addItem(text, value)
+        box.setCurrentIndex(box.findData(config[key]))
+        box.setToolTip(tip)
+        form.addRow(label, box)
+        return box
+
     def check(form, label, key, tip="", indent=0):
         box = QCheckBox(label)
         box.setObjectName(key)
@@ -816,15 +827,13 @@ def show_settings():
         "width_min": number(look, "But at least:", "width_min", " px", 20),
         "width": number(look, "And at most:", "width", " px", 20),
         "text_size": number(look, "Text size:", "text_size", " px"),
-        "stories": number(content, "Stories shown:", "stories"),
     }
-    levels = QComboBox()
-    levels.setObjectName("levels")
-    for label, value in [("0", -1), *((str(n), n) for n in range(1, LIMITS["levels"][1] + 1)), ("All", 0)]:
-        levels.addItem(label, value)
-    levels.setCurrentIndex(levels.findData(config["levels"]))
-    levels.setToolTip("0 shows only the kanji, 1 also its direct parts. The + parts button opens the rest.")
-    content.addRow("Levels of parts:", levels)
+    lists = {
+        "stories": number_list(content, "Stories shown:", "stories", 0, -1, "The rest are under More stories. Your own story and favorites always show."),
+        "levels": number_list(
+            content, "Levels of parts:", "levels", -1, 0, "0 shows only the kanji, 1 also its direct parts. The + parts button opens the rest."
+        ),
+    }
     side = QComboBox()
     side.addItems(["Right", "Left"])
     side.setCurrentText(config["side"].title())
@@ -878,8 +887,8 @@ def show_settings():
     buttons.rejected.connect(dialog.reject)
     grid.addWidget(buttons, 3, 0, 1, 2)
     if dialog.exec():
-        new = {key: box.value() for key, box in numbers.items()}
-        new |= {"levels": levels.currentData(), "side": side.currentText().lower(), "word_list": word_list.currentData()} | {key: box.isChecked() for key, box in checks.items()}
+        new = {key: box.value() for key, box in numbers.items()} | {key: box.currentData() for key, box in lists.items()}
+        new |= {"side": side.currentText().lower(), "word_list": word_list.currentData()} | {key: box.isChecked() for key, box in checks.items()}
         chosen = {deck: box.currentData() for deck, box in field_boxes.items()}
         new["fields"] = {k: v for k, v in (config["fields"] | chosen).items() if v is not None}
         new["kanji_decks"] = [deck for deck, mark in marks.items() if mark.checkState() == Qt.CheckState.Checked]

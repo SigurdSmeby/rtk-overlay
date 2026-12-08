@@ -43,7 +43,7 @@ try:
     none,one,all_=(P_("誘",levels=n) for n in (-1,1,0)); tree_=none.split('<div class="all" hidden>'); assert len(tree_)==2 and "秀" not in tree_[0] and 'class="t"' not in tree_[0] and "class=t" in tree_[1] and none.count("+ parts")==1 and 'class="all"' not in one+all_ and "+ parts" not in all_
     assert "+ parts" not in P_("一",levels=-1); old=mw.addonManager.getConfig  # nothing to open
     for n,want in ((-1,-1),(0,0),(6,6),(-2,0),(7,0)): mw.addonManager.getConfig=lambda x:{"levels":n}; assert m.settings()["levels"]==want
-    mw.addonManager.getConfig=old; print("levels")
+    mw.addonManager.getConfig=old; n=len(m.RTK["誘"][1]); assert n>4 and "More stories" not in P_("誘",stories=-1) and P_("誘",stories=-1).count('<div class="s"')==P_("誘",stories=4).count('<div class="s"') and "More stories" in P_("誘",stories=4); print("levels")
     for k in m.RTK:  # coloring never changes the text itself, also in dev mode
         for st in m.RTK[k][1]:
             for dev in (False,True): assert re.sub("<[^>]+>","",m.story_html([st],k,dev=dev))==m.escape(st)+"☆"*dev,(k,st)

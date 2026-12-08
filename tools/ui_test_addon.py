@@ -15,8 +15,8 @@ def act(): return [x for x in mw.form.menuTools.actions() if "RTK" in x.text()]
 def drive():
     def go():
         d=QApplication.activeModalWidget()
-        for k,v in dict(width=520,text_size=18,stories=1).items(): d.findChild(QSpinBox,k).setValue(v)
-        l=d.findChild(QComboBox,"levels"); l.setCurrentIndex(l.findData(1))
+        for k,v in dict(width=520,text_size=18).items(): d.findChild(QSpinBox,k).setValue(v)
+        [l.setCurrentIndex(l.findData(1)) for l in (d.findChild(QComboBox,"levels"),d.findChild(QComboBox,"stories"))]
         next(c for c in d.findChildren(QComboBox) if c.findText("Left")>=0).setCurrentText("Left"); d.findChild(QCheckBox).setChecked(True); d.grab().save(OUT+"/dialog.png"); d.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Save).click()
     QTimer.singleShot(500,go)
 J="""(()=>{const e=document.getElementById('rtk');if(!e)return null;const v=x=>x.offsetParent!==null;const q=s=>[...e.querySelectorAll(s)];return {open:e.open,x:e.offsetLeft,w:e.offsetWidth,font:getComputedStyle(e).fontSize,parts:q('.g').filter(v).map(x=>x.textContent).join(''),stories:q('section>.s').filter(v).length,partStories:q('.ps .s').filter(v).length,more:q('.more summary').map(x=>x.textContent).join(),moreShown:q('.more .s').filter(x=>x.checkVisibility()).length,focus:document.activeElement.tagName}})()"""
