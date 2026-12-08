@@ -33,6 +33,7 @@ from aqt.qt import (
     QFormLayout,
     QGridLayout,
     QGroupBox,
+    QHBoxLayout,
     QHeaderView,
     QLabel,
     QSpinBox,
@@ -230,7 +231,7 @@ def color_of(char, hit):
 
 KANJI = re.compile(r"[㐀-䶿一-鿿豈-﫿\U00020000-\U000323AF]")  # the last range is rare ones, e.g. 𠂉
 
-DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "deck_tags": False, "kanji_decks_only": False, "kanji_decks": None, "kanji_frequency": True, "part_frequency": False, "word_frequency": True, "word_list": "global", "word_box": False, "word_open": True, "dev_mode": False, "dev_view": True, "fields": {}}
+DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "word_tags": False, "kanji_tags": False, "kanji_decks_only": False, "kanji_decks": None, "kanji_frequency": True, "part_frequency": False, "word_frequency": True, "word_list": "global", "word_box": False, "word_open": True, "dev_mode": False, "dev_view": True, "fields": {}}
 LIMITS = {"width": (200, 2000), "width_min": (150, 2000), "width_percent": (10, 100), "text_size": (10, 30), "stories": (0, 4), "levels": (0, 6)}  # levels 0 = all
 
 STYLE = """<style>
@@ -547,7 +548,7 @@ def section(char, config, extra="", is_word=False, top=""):
         + (glyph_html(char, "k") if icon(char) else "")
         + names_html(*white_and_gray(char, names), "kw", dev=parent and char)
         + (kanji_tag(char) if config["kanji_frequency"] else "")
-        + (deck_html(char) if config["deck_tags"] else "")
+        + (deck_html(char) if config["kanji_tags"] else "")
         + top
         + "".join(part_html(p, config, parent=parent) for p in tree(char))
         + (add_button(char) + revert_button(char) if parent else "")
@@ -568,7 +569,7 @@ def section(char, config, extra="", is_word=False, top=""):
 def panel(word, is_open=True, config=DEFAULTS):
     """The panel, with how common the word is at the top or in its own box below, which opens and closes by itself."""
     word = re.sub(r"\[.*?\]", "", strip_html(word)).strip()  # Migaku: 二人[ふたり;a]
-    rows = word_rows(word, config["word_list"], word_html if config["deck_tags"] else lambda word: "") if config["word_frequency"] else ""
+    rows = word_rows(word, config["word_list"], word_html if config["word_tags"] else lambda word: "") if config["word_frequency"] else ""
     separate = config["word_box"]
     kanji = kanji_panel(word, is_open, config, "" if separate else rows)
     box = ""
@@ -599,6 +600,7 @@ def kanji_panel(word, is_open, config, first):
 def settings():
     """Saved settings, with the default for anything missing or out of range."""
     saved = mw.addonManager.getConfig(__name__) or {}
+    saved = {"word_tags": saved.get("deck_tags"), "kanji_tags": saved.get("deck_tags")} | saved  # they were one setting for a day
     config = dict(DEFAULTS)
     for key, (low, high) in LIMITS.items():
         if type(saved.get(key)) is int and low <= saved[key] <= high:
@@ -610,7 +612,7 @@ def settings():
     config["dev_mode"] = saved.get("dev_mode") is True
     config["dev_view"] = mw.pm.profile.get(DEV_KEY, True)
     config["word_open"] = mw.pm.profile.get(WORD_KEY, True)
-    for key in ("other_forms", "similar", "deck_tags", "kanji_decks_only", "kanji_frequency", "part_frequency", "word_frequency", "word_box"):
+    for key in ("other_forms", "similar", "word_tags", "kanji_tags", "kanji_decks_only", "kanji_frequency", "part_frequency", "word_frequency", "word_box"):
         config[key] = saved[key] if type(saved.get(key)) is bool else DEFAULTS[key]
     marked = saved.get("kanji_decks")
     config["kanji_decks"] = [d for d in marked if isinstance(d, str)] if isinstance(marked, list) else None
@@ -797,12 +799,15 @@ def show_settings():
         form.addRow(label, box)
         return box
 
-    def check(form, label, key, tip=""):
+    def check(form, label, key, tip="", indent=0):
         box = QCheckBox(label)
         box.setObjectName(key)
         box.setToolTip(tip)
         box.setChecked(config[key])
-        form.addRow(box)
+        row = QHBoxLayout()
+        row.addSpacing(indent)
+        row.addWidget(box)
+        form.addRow(row)
         return box
 
     numbers = {
@@ -829,11 +834,16 @@ def show_settings():
         "part_frequency": check(frequency, "Show how common a part is, if it is also a kanji (力 in 勝: #50)", "part_frequency", "Parts that are only a form of a kanji, like 亻, get no number."),
         "word_frequency": check(frequency, "Show how common the word is", "word_frequency", "At the top of the panel, for each reading."),
         "word_box": check(frequency, "Show the word in a separate box under the panel", "word_box"),
-        "deck_tags": check(
-            decks, "Show which words and kanji I have studied", "deck_tags", "studied: the word, or a word with the kanji. kanji: only studied in a deck marked as kanji/radicals."
+        "word_tags": check(
+            decks, 'Show "studied" on words I have studied', "word_tags", "Looks for the word in all your decks that aren't marked as kanji/radicals."
         ),
+        "kanji_tags": check(decks, 'Show "studied" on kanji I have studied', "kanji_tags", "Looks for the kanji in all your decks, also inside words."),
         "kanji_decks_only": check(
-            decks, "For kanji, only count decks marked as kanji/radicals", "kanji_decks_only", "When off, a kanji is also studied if you have studied a word with it."
+            decks,
+            "Only if I studied the kanji itself in a kanji/radical deck",
+            "kanji_decks_only",
+            "Looks only in the decks marked as kanji/radicals below. Example: you have studied 成功, but not 成 itself. Then 成 gets no tag.",
+            indent=24,
         ),
         "dev_mode": check(dev, "Click a part to change it, and log every change", "dev_mode", f"The log is {LOG_FILE}"),
     }
@@ -849,8 +859,8 @@ def show_settings():
     source.setOpenExternalLinks(True)
     source.setToolTip(SOURCE)
     frequency.addRow(source)
-    checks["kanji_decks_only"].setEnabled(config["deck_tags"])
-    checks["deck_tags"].toggled.connect(checks["kanji_decks_only"].setEnabled)
+    checks["kanji_decks_only"].setEnabled(config["kanji_tags"])
+    checks["kanji_tags"].toggled.connect(checks["kanji_decks_only"].setEnabled)
     checks["word_box"].setEnabled(config["word_frequency"])
     checks["word_frequency"].toggled.connect(checks["word_box"].setEnabled)
     from .words import marked_decks, read_decks

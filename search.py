@@ -161,7 +161,7 @@ class Index:
         return rows and f'<div class="n">Exact matches in the {config["word_list"].title()} word list</div>{rows}'
 
     def word_list(self, words):
-        studied = word_tag if settings()["deck_tags"] else lambda word: ""
+        studied = word_tag if settings()["word_tags"] else lambda word: ""
         rows = "".join(
             f'<div class="w"><button type="button" class="c" lang="ja" data-do="find:{escape(w)}">{escape(w)}</button><span>'
             f'<span class="n">{escape(self.words[w][0])}</span> {escape(self.words[w][2])} {self.tags.get(w, "")}{studied(w)}</span></div>'

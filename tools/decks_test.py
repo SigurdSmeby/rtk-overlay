@@ -19,7 +19,7 @@ h.reps=9; c.update_card(h); assert tag("𪚥")==""  # reset to new after old rev
 study(h); assert tag("𪚥")=="kanji"; cfg["kanji_decks"]=[]; assert tag("𪚥")=="studied"==wtag("𪚥")
 cfg["kanji_decks"]=[str(c.decks.id("RTKTEST"))]; assert tag("𪚥")==tag("龘")=="kanji" and wtag("龘龘")==""; cfg["kanji_decks"]=K  # decks inside a marked one
 study(add("齉齉(する)",did)); w.read_decks.cache_clear(); assert wtag("齉齉")==wtag("齉齉(する)")=="studied"
-cfg["kanji_decks_only"]=True; assert tag("龘")=="studied" and tag("𪚥")=="studied" and tag("齉")=="" and wtag("齉齉")=="studied"; o=m.panel("齉齉",True,{**m.DEFAULTS,"deck_tags":True}); assert o.count(">studied<")==1 and o.index(">studied<")<o.index('class="e"'); cfg["kanji_decks_only"]=False; assert tag("齉")=="studied"
+cfg["kanji_decks_only"]=True; assert tag("龘")=="studied" and tag("𪚥")=="studied" and tag("齉")=="" and wtag("齉齉")=="studied"; o=m.panel("齉齉",True,{**m.DEFAULTS,"word_tags":True,"kanji_tags":True}); assert o.count(">studied<")==1 and o.index(">studied<")<o.index('class="e"'); cfg["kanji_decks_only"]=False; assert tag("齉")=="studied"
 assert w.in_decks("龗")==[] and w.deck_tag("龗")=="" and not w.in_decks("x") and "Not in" in w.decks_html("龗")
 h_=w.decks_html("龘"); assert ">Words</button>" in h_ and "2 words, 1 studied" in h_ and ">Single</button>" in h_; c.decks.rename(kid,"RTKTEST::All in one Kanji"); assert ">All in o…</button>" in w.decks_html("龘")
 opened=[]; w.dialogs=type("X",(),{"open":staticmethod(lambda *x,**y:opened.append((x[0],y)))}); w.show_cards(*re.findall(r'data-do="cards:([^"]+)"',h_)[0].split("&#9;")); assert opened[0][0]=="Browser" and set(c.find_cards(opened[0][1]["search"][0]))=={a.id,b.id}
@@ -27,14 +27,16 @@ add("手",did); z=add("手",kid); w.read_decks.cache_clear(); assert mine("扌")
 cfg["kanji_decks"]=None; print("marked by field:",[name(int(d)) for d in w.marked_decks()])
 for bad in ("x",5,{}): cfg["kanji_decks"]=bad; assert m.settings()["kanji_decks"] is None
 cfg["kanji_decks"]=None
-D=m.DEFAULTS; ON={**D,"deck_tags":True}; text=lambda h:re.sub("<[^>]+>"," ",h); on,off=m.panel("齉齉",True,ON),m.panel("齉齉",True,D); assert on.count(">studied<")==2 and ">studied<" not in off and not m.settings()["deck_tags"],text(on)
+D=m.DEFAULTS; ON={**D,"word_tags":True,"kanji_tags":True}; text=lambda h:re.sub("<[^>]+>"," ",h); on,off=m.panel("齉齉",True,ON),m.panel("齉齉",True,D); assert on.count(">studied<")==2 and ">studied<" not in off and not m.settings()["word_tags"],text(on)
 assert m.panel("持",True,ON).count("in a kanji deck")+m.panel("持",True,ON).count(">studied<")<=2  # no tags on parts
+wo,ka=m.panel("齉齉",True,{**D,"word_tags":True}),m.panel("齉齉",True,{**D,"kanji_tags":True}); at=lambda h:[h.index(">studied<")<h.index('class="e"')] if h.count(">studied<")==1 else None; assert at(wo)==[True] and at(ka)==[False]
+for old,want in (({"deck_tags":True},(True,True)),({"deck_tags":True,"word_tags":False,"kanji_tags":True},(False,True)),({"deck_tags":False},(False,False)),({},(False,False))): k0=dict(cfg); cfg.clear(); cfg.update(old); assert (m.settings()["word_tags"],m.settings()["kanji_tags"])==want,old; cfg.clear(); cfg.update(k0)
 ix=s.Index(); assert "In your decks:" in ix.html("勝") and "Not in your decks" in ix.html("龗") or print("龗:",re.sub("<[^>]+>"," ",ix.html("龗"))[:200])
-cfg["deck_tags"]=True; h=ix.html("齉"); assert h.count(">studied<")==2,text(h); cfg["deck_tags"]=False; assert ">studied<" not in ix.html("齉"); cfg["deck_tags"]=True
+cfg["word_tags"]=cfg["kanji_tags"]=True; h=ix.html("齉"); assert h.count(">studied<")==2,text(h); cfg["word_tags"]=cfg["kanji_tags"]=False; assert ">studied<" not in ix.html("齉"); cfg["word_tags"]=cfg["kanji_tags"]=True
 cfg["kanji_decks_only"]=True; print("成功, only kanji decks:",text(m.panel("成功",True,ON))[:70],"| 成",repr(tag("成")),"功",repr(tag("功")),"word",wtag("成功")); cfg["kanji_decks_only"]=False
 for ch in "勝人扌亻𠂉龹解": print(ch,"|",re.sub("<[^>]+>"," ",w.decks_html(ch)),"|",tag(ch))
-t=time.time(); m.panel("説明",True,{**D,"deck_tags":True}); print("panel ms with",int(1000*(time.time()-t))); t=time.time(); m.panel("説明",True,D); print("without",int(1000*(time.time()-t)))
+t=time.time(); m.panel("説明",True,{**D,"word_tags":True,"kanji_tags":True}); print("panel ms with",int(1000*(time.time()-t))); t=time.time(); m.panel("説明",True,D); print("without",int(1000*(time.time()-t)))
 T='<!doctype html><meta charset=utf8><body class=nightMode style="background:#222;color:#eee;font-family:sans-serif">'
-open(sys.argv[5],"w").write(T+m.STYLE+m.panel("勝つ",True,{**D,"deck_tags":True,"part_frequency":True}))
+open(sys.argv[5],"w").write(T+m.STYLE+m.panel("勝つ",True,{**D,"word_tags":True,"kanji_tags":True,"part_frequency":True}))
 open(sys.argv[5].replace(".html","-search.html"),"w").write(T+m.STYLE+s.PAGE+"<script>show("+m.json.dumps(ix.html("持")).replace("</","<\\/")+",15)</script>")
 mw.col.close(); print("PASS decks")
