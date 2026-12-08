@@ -25,5 +25,90 @@
  },
  "九": {
   "parts": "丿 乚 一"
+ },
+ "白": {
+  "parts": "丶 日"
+ },
+ "始": {
+  "names": [
+   "commence",
+   "begin"
+  ],
+  "white": 1
+ },
+ "試": {
+  "names": [
+   "test",
+   "try",
+   "attempt"
+  ],
+  "white": 1
+ },
+ "頁": {
+  "shades": {
+   "page": "white",
+   "big shell": "gray",
+   "head": "white"
+  }
+ },
+ "着": {
+  "names": [
+   "don",
+   "arrive",
+   "wear"
+  ],
+  "white": 1
+ },
+ "禾": {
+  "shades": {
+   "two-branch tree": "gray",
+   "grain": "gray"
+  }
+ },
+ "丿": {
+  "names": [
+   "drop",
+   "slash",
+   "bend",
+   "katakana"
+  ],
+  "white": 1,
+  "shades": {
+   "slash": "white",
+   "drop": "gray",
+   "bend": "gray"
+  }
+ },
+ "答": {
+  "parts": "⺮ 合"
+ },
+ "住": {
+  "names": [
+   "dwell",
+   "reside"
+  ],
+  "white": 1
+ },
+ "物": {
+  "names": [
+   "thing",
+   "object"
+  ],
+  "white": 1
+ },
+ "勿": {
+  "shades": {
+   "not": "white"
+  }
+ },
+ "彐": {
+  "shades": {
+   "pig's head": "gray"
+  }
+ },
+ "口": {
+  "shades": {
+   "opening": "gray"
+  }
  }
 }

@@ -42,3 +42,28 @@
 {"time": "2026-12-07 13:43:36", "kanji": "冋", "action": "new name hood (white)", "shades": {"before": {"helmet": "white", "alien": "gray"}, "after": {"helmet": "white", "alien": "gray", "hood": "white"}}}
 {"time": "2026-12-08 09:20:27", "kanji": "九", "action": "replace 乙 with 乚", "parts": {"before": "丿 乙", "after": "丿 乚"}}
 {"time": "2026-12-08 09:20:38", "kanji": "九", "action": "add 一", "parts": {"before": "丿 乚", "after": "丿 乚 一"}}
+{"time": "2026-12-08 13:22:18", "kanji": "白", "action": "replace 丿 with 丶", "parts": {"before": "丿 日", "after": "丶 日"}}
+{"time": "2026-12-08 13:25:25", "kanji": "始", "action": "edit", "names": {"before": "", "after": ["commence", "begin"]}, "white": {"before": "", "after": 1}}
+{"time": "2026-12-08 13:27:23", "kanji": "試", "action": "edit", "names": {"before": "", "after": ["test", "try", "attempt"]}, "white": {"before": "", "after": 1}}
+{"time": "2026-12-08 13:28:24", "kanji": "頁", "action": "name page: gray -> white", "shades": {"before": "", "after": {"page": "white"}}}
+{"time": "2026-12-08 13:28:26", "kanji": "頁", "action": "name head: white -> gray", "shades": {"before": {"page": "white"}, "after": {"page": "white", "head": "gray"}}}
+{"time": "2026-12-08 13:28:31", "kanji": "頁", "action": "name big shell: white -> gray", "shades": {"before": {"page": "white", "head": "gray"}, "after": {"page": "white", "head": "gray", "big shell": "gray"}}}
+{"time": "2026-12-08 13:28:32", "kanji": "頁", "action": "name head: gray -> white", "shades": {"before": {"page": "white", "head": "gray", "big shell": "gray"}, "after": {"page": "white", "big shell": "gray", "head": "white"}}}
+{"time": "2026-12-08 13:29:32", "kanji": "着", "action": "edit", "names": {"before": "", "after": ["don arrive", "wear"]}, "white": {"before": "", "after": 1}}
+{"time": "2026-12-08 13:29:44", "kanji": "着", "action": "edit", "names": {"before": ["don arrive", "wear"], "after": ["don", "arrive", "wear"]}}
+{"time": "2026-12-08 13:30:40", "kanji": "禾", "action": "name two-branch tree: white -> gray", "shades": {"before": "", "after": {"two-branch tree": "gray"}}}
+{"time": "2026-12-08 13:31:02", "kanji": "禾", "action": "new name grain (gray)", "shades": {"before": {"two-branch tree": "gray"}, "after": {"two-branch tree": "gray", "grain": "gray"}}}
+{"time": "2026-12-08 13:31:15", "kanji": "丿", "action": "name katakana no: gray -> white", "shades": {"before": "", "after": {"katakana no": "white"}}}
+{"time": "2026-12-08 13:31:16", "kanji": "丿", "action": "name katakana no: white -> gray", "shades": {"before": {"katakana no": "white"}, "after": {"katakana no": "gray"}}}
+{"time": "2026-12-08 13:31:31", "kanji": "丿", "action": "edit", "names": {"before": "", "after": ["drop", "slash", "bend", "katakana"]}, "white": {"before": "", "after": 1}, "shades": {"before": {"katakana no": "gray"}, "after": ""}}
+{"time": "2026-12-08 13:31:40", "kanji": "丿", "action": "name slash: gray -> white", "shades": {"before": "", "after": {"slash": "white"}}}
+{"time": "2026-12-08 13:31:40", "kanji": "丿", "action": "name drop: white -> gray", "shades": {"before": {"slash": "white"}, "after": {"slash": "white", "drop": "gray"}}}
+{"time": "2026-12-08 13:31:45", "kanji": "丿", "action": "name bend: gray -> white", "shades": {"before": {"slash": "white", "drop": "gray"}, "after": {"slash": "white", "drop": "gray", "bend": "white"}}}
+{"time": "2026-12-08 13:31:47", "kanji": "丿", "action": "name bend: white -> gray", "shades": {"before": {"slash": "white", "drop": "gray", "bend": "white"}, "after": {"slash": "white", "drop": "gray", "bend": "gray"}}}
+{"time": "2026-12-08 13:33:03", "kanji": "答", "action": "replace 竹 with ⺮", "parts": {"before": "竹 合", "after": "⺮ 合"}}
+{"time": "2026-12-08 13:33:44", "kanji": "住", "action": "edit", "names": {"before": "", "after": ["dwell", "reside"]}, "white": {"before": "", "after": 1}}
+{"time": "2026-12-08 13:35:22", "kanji": "物", "action": "edit", "names": {"before": "", "after": ["thing", "object", "not"]}, "white": {"before": "", "after": 1}}
+{"time": "2026-12-08 13:35:32", "kanji": "物", "action": "edit", "names": {"before": ["thing", "object", "not"], "after": ["thing", "object"]}}
+{"time": "2026-12-08 13:35:38", "kanji": "勿", "action": "new name not (white)", "shades": {"before": "", "after": {"not": "white"}}}
+{"time": "2026-12-08 13:36:51", "kanji": "彐", "action": "name pig's head: white -> gray", "shades": {"before": "", "after": {"pig's head": "gray"}}}
+{"time": "2026-12-08 13:37:04", "kanji": "口", "action": "name opening: white -> gray", "shades": {"before": "", "after": {"opening": "gray"}}}
