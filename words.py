@@ -90,12 +90,6 @@ def in_decks(char):
     return sorted(found, key=lambda row: (row[1], mw.col.decks.name(row[0]), row[2] == ""))
 
 
-def describe(char, about, notes):
-    if not about:
-        return f"{len(notes)} word{'s' * (len(notes) != 1)}, {sum(notes.values())} studied"
-    return (f"card for {about}, " if about != char else "") + ("studied" if any(notes.values()) else "not studied")
-
-
 def deck_link(deck, notes):
     """The start of the deck's name. A click shows the cards of these notes in Anki's browser."""
     full = mw.col.decks.name(deck)
@@ -104,17 +98,13 @@ def deck_link(deck, notes):
     return f'<button type="button" class="deck" data-do="cards:{deck}&#9;{",".join(map(str, notes))}" title="Show in {escape(full)}">{escape(name)}</button>'
 
 
-def kanji_decks_html(char):
-    """The decks that have it, but not as one of your words: those have their own links."""
-    found = in_decks(char)
-    if not found:
-        return '<div class="n">Not in your decks</div>'
-    links = [
-        f'{deck_link(deck, notes)} <span class="n">{describe(char, about, notes)}</span>'
-        for deck, is_kanji, about, notes in found
-        if is_kanji or about and about not in my_words()
-    ]
-    return f'<div><span class="n">Kanji decks:</span> {" · ".join(links)}</div>' if links else ""
+def kanji_links(char):
+    """Links to the decks that have it, but not as one of your words: those have their own links."""
+    decks = {}
+    for deck, is_kanji, about, notes in in_decks(char):
+        if is_kanji or about and about not in my_words():
+            decks.setdefault(deck, {}).update(notes)
+    return "".join(" " + deck_link(deck, notes) for deck, notes in decks.items())
 
 
 def word_decks(word):

@@ -30,7 +30,7 @@ from . import (
     tree,
 )
 from .frequency import WORD_STEPS, bare, kanji_ranks, matches, ranks_of, tag
-from .words import all_studied, kanji_decks_html, my_words, read_decks, word_links, word_tag
+from .words import all_studied, kanji_links, my_words, read_decks, word_links, word_tag
 
 KANA = re.compile(r"[ぁ-ヿ]")
 MAX_SECTIONS, MAX_WORDS, MAX_MATCHES = 6, 100, 5
@@ -199,8 +199,7 @@ class Index:
             title = f"Kanji with {form}" if form == part else f"Kanji with the form {form}"
             out += block(title, kanji, self.chips(kanji), is_open and form == part)
         words = sorted((w for w in self.words if part in w), key=len) if len(part) == 1 else []
-        decks = kanji_decks_html(part) if len(part) == 1 else ""
-        return out + (block(f"Your words with {part}", words, decks + self.word_list(words), is_open) or f'<div class="a">{decks}</div>')
+        return out + block(f"Your words with {part}", words, self.word_list(words), is_open)
 
     def tagged(self, query):
         """Everything with the @tags in the query, and that fits the rest of its text."""
@@ -267,7 +266,8 @@ class Index:
             use += (symbol_button(part) if len(part) == 1 else "") + "</div>"
             extra = self.appears_in(part, len(parts) == 1)
             extra += f'<div class="a">{listed}</div>' if single and listed else ""
-            sections += section(part, config, extra, is_word=single, top=use if picking else "")
+            links = kanji_links(part) if len(part) == 1 else ""
+            sections += section(part, config, extra, is_word=single, top=links + (use if picking else ""))
         if others:
             sections += f'<section><div class="n">Similar names ({len(others)})</div>{self.chips(others[:MAX_WORDS])}</section>'
         sections = typed + sections

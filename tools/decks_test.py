@@ -20,8 +20,8 @@ study(h); assert tag("𪚥")=="kanji"; cfg["kanji_decks"]=[]; assert tag("𪚥")
 cfg["kanji_decks"]=[str(c.decks.id("RTKTEST"))]; assert tag("𪚥")==tag("龘")=="kanji" and wtag("龘龘")==""; cfg["kanji_decks"]=K  # decks inside a marked one
 study(add("齉齉(する)",did)); w.read_decks.cache_clear(); assert wtag("齉齉")==wtag("齉齉(する)")=="studied"
 cfg["kanji_decks_only"]=True; assert tag("龘")=="studied" and tag("𪚥")=="studied" and tag("齉")=="" and wtag("齉齉")=="studied"; o=m.panel("齉齉",True,{**m.DEFAULTS,"word_tags":True,"kanji_tags":True}); assert o.count(">studied<")==1 and o.index(">studied<")<o.index('class="e"'); cfg["kanji_decks_only"]=False; assert tag("齉")=="studied"
-assert w.in_decks("龗")==[] and w.deck_tag("龗")=="" and not w.in_decks("x") and "Not in" in w.kanji_decks_html("龗")
-h_=w.kanji_decks_html("龘"); assert ">Single</button>" in h_ and "Words" not in h_ and h_.count("<button")==1; c.decks.rename(kid,"RTKTEST::All in one Kanji"); assert ">All in o…</button>" in w.kanji_decks_html("龘")
+assert w.in_decks("龗")==[] and w.deck_tag("龗")=="" and not w.in_decks("x") and w.kanji_links("龗")==""
+h_=w.kanji_links("龘"); assert ">Single</button>" in h_ and "Words" not in h_ and h_.count("<button")==1; c.decks.rename(kid,"RTKTEST::All in one Kanji"); assert ">All in o…</button>" in w.kanji_links("龘")
 two=c.decks.id("RTKTEST::Two"); e2=add("龘龘",two); w.read_decks.cache_clear(); l=w.word_links("龘龘"); assert re.findall(">([^<]+)</button>",l)==["Two","Words"] and wtag("龘龘")=="studied"  # one word in two decks
 opened=[]; w.dialogs=type("X",(),{"open":staticmethod(lambda *x,**y:opened.append((x[0],y)))})
 for x in re.findall(r'data-do="cards:([^"]+)"',l): w.show_cards(*x.split("&#9;"))
@@ -34,7 +34,9 @@ D=m.DEFAULTS; ON={**D,"word_tags":True,"kanji_tags":True}; text=lambda h:re.sub(
 assert m.panel("持",True,ON).count("in a kanji deck")+m.panel("持",True,ON).count(">studied<")<=2  # no tags on parts
 wo,ka=m.panel("齉齉",True,{**D,"word_tags":True}),m.panel("齉齉",True,{**D,"kanji_tags":True}); at=lambda h:[h.index(">studied<")<h.index('class="e"')] if h.count(">studied<")==1 else None; assert at(wo)==[True] and at(ka)==[False]
 for old,want in (({"deck_tags":True},(True,True)),({"deck_tags":True,"word_tags":False,"kanji_tags":True},(False,True)),({"deck_tags":False},(False,False)),({},(False,False))): k0=dict(cfg); cfg.clear(); cfg.update(old); assert (m.settings()["word_tags"],m.settings()["kanji_tags"])==want,old; cfg.clear(); cfg.update(k0)
-ix=s.Index(); assert "Kanji decks:" in ix.html("勝") and "Not in your decks" in ix.html("龗") or print("龗:",re.sub("<[^>]+>"," ",ix.html("龗"))[:200])
+ix=s.Index(); cfg["kanji_decks"]=K; h=ix.html("龘"); i=h.index(">All in o…</button>"); assert h.count(">All in o…</button>")==1 and i<h.index("Your words with") and "Kanji decks:" not in h and "Not in your" not in ix.html("龗")  # behind the kanji itself
+assert ">All in o…</button>" not in m.panel("龘",True,ON) and ix.html("扌").count(">All in o…</button>")==1  # only in the search; 扌 is on the card for 手
+add("龘々",kid); w.read_decks.cache_clear(); assert w.kanji_links("龘").count("<button")==1; cfg["kanji_decks"]=None  # one link for each deck
 cfg["word_tags"]=cfg["kanji_tags"]=True; h=ix.html("齉"); assert h.count(">studied<")==2,text(h); cfg["word_tags"]=cfg["kanji_tags"]=False; assert ">studied<" not in ix.html("齉"); cfg["word_tags"]=cfg["kanji_tags"]=True
 cfg["kanji_decks_only"]=True; print("成功, only kanji decks:",text(m.panel("成功",True,ON))[:70],"| 成",repr(tag("成")),"功",repr(tag("功")),"word",wtag("成功")); cfg["kanji_decks_only"]=False
 t=time.time(); ix.html("人"); print("search 人 ms",int(1000*(time.time()-t))); h=ix.html("龘"); assert h.count(">Words</button>")==2 and h.count(">Two</button>")==1,text(h)
@@ -50,7 +52,7 @@ assert ix.html("@rad")==ix.html("@radicals")==ix.html("＠RADICAL")==ix.html("@r
 assert ix.html("@")==ix.html("@zzz")==ix.html("@kanji @zzz")==s.TAG_HELP and "Nothing found" in ix.html("@kanji qqqq") and "<b>" not in ix.html("@kanji <b>")
 assert "find:持" in ix.html("@kanji 寺") and "find:持" in ix.html("@kanji hold") and count(ix.html("@kanji hold")).keys()=={"Kanji"}
 for n,q in (("tag1","@studied"),("tag2","@radical"),("tag3","")): open(sys.argv[5].replace("decks",n),"w").write('<!doctype html><meta charset=utf8><body class="nightMode night_mode" style="font-family:sans-serif">'+m.STYLE+s.PAGE+"<script>show("+m.json.dumps(ix.html(q)).replace("</","<\\/")+",15)</script>")
-for ch in "勝人扌亻𠂉龹解": print(ch,"|",re.sub("<[^>]+>"," ",w.kanji_decks_html(ch)),"|",tag(ch))
+for ch in "勝人扌亻𠂉龹解": print(ch,"|",re.sub("<[^>]+>"," ",w.kanji_links(ch)),"|",tag(ch))
 t=time.time(); m.panel("説明",True,{**D,"word_tags":True,"kanji_tags":True}); print("panel ms with",int(1000*(time.time()-t))); t=time.time(); m.panel("説明",True,D); print("without",int(1000*(time.time()-t)))
 T='<!doctype html><meta charset=utf8><body class=nightMode style="background:#222;color:#eee;font-family:sans-serif">'
 open(sys.argv[5],"w").write(T+m.STYLE+m.panel("勝つ",True,{**D,"word_tags":True,"kanji_tags":True,"part_frequency":True}))
