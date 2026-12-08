@@ -74,7 +74,7 @@ You can type:
 - a kanji or part: `解` or `氵`
 - a name in English: `water` or `temple`
 
-The results show the kanji, which other kanji use it, and your own words with it and how common they are. If you type a Japanese word, you also get up to five words from the frequency list that you have no card for. They must be written or read exactly like what you typed. Under "Your words with" you see which of your decks have the kanji. Click a deck to open those cards in Anki's browser. Click anything to look that up, and **Back** to return.
+The results show the kanji, which other kanji use it, and your own words with it and how common they are. If you type a Japanese word, you also get up to five words from the frequency list that you have no card for. They must be written or read exactly like what you typed. Behind each of your words are the decks it is in, and above the list the kanji decks that have the kanji. Click a deck to open the card in Anki's browser. Click anything to look that up, and **Back** to return.
 
 <img src="images/search.png" alt="The search window with 寺: its parts, a story, similar kanji, kanji that use it and words with it" width="480">
 

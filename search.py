@@ -30,7 +30,7 @@ from . import (
     tree,
 )
 from .frequency import WORD_STEPS, bare, matches, ranks_of, tag
-from .words import decks_html, my_words, read_decks, word_tag
+from .words import kanji_decks_html, my_words, read_decks, word_links, word_tag
 
 KANA = re.compile(r"[ぁ-ヿ]")
 MAX_SECTIONS, MAX_WORDS, MAX_MATCHES = 6, 100, 5
@@ -42,8 +42,8 @@ body{margin:0}
 #rtk .u{display:inline-block;margin:4px 0;padding:2px 10px;opacity:1;background:#7b3fb5;color:#fff}
 #rtk .u:hover{background:#9350d3}
 #rtk .o{opacity:.45}
-#rtk .deck{display:inline-block;margin:2px 14px 4px 0;font-size:calc(var(--f)*.87)}
-#rtk .deck button{font-size:inherit;opacity:1;text-decoration:underline;padding:0 4px 0 0}
+#rtk button.deck{padding:0 2px;font-size:calc(var(--f)*.8);opacity:.65;text-decoration:underline}
+#rtk button.deck:hover,#rtk button.deck:focus-visible{opacity:1}
 #rtk .w{display:flex;gap:10px;align-items:baseline}
 #rtk .w .c{font-size:calc(var(--f)*1.13)}
 </style><div id="rtk" class="search" onclick="ON_CLICK"></div><script>
@@ -164,7 +164,7 @@ class Index:
         studied = word_tag if settings()["word_tags"] else lambda word: ""
         rows = "".join(
             f'<div class="w"><button type="button" class="c" lang="ja" data-do="find:{escape(w)}">{escape(w)}</button><span>'
-            f'<span class="n">{escape(self.words[w][0])}</span> {escape(self.words[w][2])} {self.tags.get(w, "")}{studied(w)}</span></div>'
+            f'<span class="n">{escape(self.words[w][0])}</span> {escape(self.words[w][2])} {self.tags.get(w, "")}{studied(w)}{word_links(w)}</span></div>'
             for w in words[:MAX_WORDS]
         )
         return rows + (f'<div class="n">and {len(words) - MAX_WORDS} more</div>' if len(words) > MAX_WORDS else "")
@@ -185,7 +185,7 @@ class Index:
             title = f"Kanji with {form}" if form == part else f"Kanji with the form {form}"
             out += block(title, kanji, self.chips(kanji), is_open and form == part)
         words = sorted((w for w in self.words if part in w), key=len) if len(part) == 1 else []
-        decks = decks_html(part) if len(part) == 1 else ""
+        decks = kanji_decks_html(part) if len(part) == 1 else ""
         return out + (block(f"Your words with {part}", words, decks + self.word_list(words), is_open) or f'<div class="a">{decks}</div>')
 
     def html(self, query, picking=False):

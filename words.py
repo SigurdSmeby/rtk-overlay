@@ -96,16 +96,41 @@ def describe(char, about, notes):
     return (f"card for {about}, " if about != char else "") + ("studied" if any(notes.values()) else "not studied")
 
 
-def decks_html(char):
-    """Every deck that has it, with the start of its name. A click shows the cards in Anki's browser."""
-    chips = []
-    for deck, _, about, notes in in_decks(char):
-        full = mw.col.decks.name(deck)
-        name = full.split("::")[-1]
-        name = name if len(name) <= 8 else name[:8].rstrip() + "…"
-        do = f"cards:{deck}&#9;{','.join(map(str, notes))}"
-        chips.append(f'<span class="deck"><button type="button" data-do="{do}" title="Show in {escape(full)}">{escape(name)}</button><span class="n">{describe(char, about, notes)}</span></span>')
-    return f'<div class="n">In your decks:</div><div>{" ".join(chips)}</div>' if chips else '<div class="n">Not in your decks</div>'
+def deck_link(deck, notes):
+    """The start of the deck's name. A click shows the cards of these notes in Anki's browser."""
+    full = mw.col.decks.name(deck)
+    name = full.split("::")[-1]
+    name = name if len(name) <= 8 else name[:8].rstrip() + "…"
+    return f'<button type="button" class="deck" data-do="cards:{deck}&#9;{",".join(map(str, notes))}" title="Show in {escape(full)}">{escape(name)}</button>'
+
+
+def kanji_decks_html(char):
+    """The decks that have it, but not as one of your words: those have their own links."""
+    found = in_decks(char)
+    if not found:
+        return '<div class="n">Not in your decks</div>'
+    links = [
+        f'{deck_link(deck, notes)} <span class="n">{describe(char, about, notes)}</span>'
+        for deck, is_kanji, about, notes in found
+        if is_kanji or about and about not in my_words()
+    ]
+    return f'<div><span class="n">Kanji decks:</span> {" · ".join(links)}</div>' if links else ""
+
+
+def word_decks(word):
+    """{deck id: {note: studied}} for the cards of this word, without the kanji decks"""
+    marked, decks = marked_decks(), {}
+    for deck, note, studied in mw.col.db.all(
+        "select case when odid then odid else did end as deck, nid, max(type != 0)"
+        f" from cards where nid in {ids2str(read_decks()[4].get(word, ()))} group by deck, nid"
+    ):
+        decks.setdefault(deck, {})[note] = studied
+    return {deck: notes for deck, notes in decks.items() if not is_marked(deck, marked)}
+
+
+def word_links(word):
+    decks = word_decks(word)
+    return "".join(" " + deck_link(deck, decks[deck]) for deck in sorted(decks, key=mw.col.decks.name))
 
 
 def show_cards(deck, notes):
@@ -133,13 +158,7 @@ def deck_tag(char):
 
 def word_tag(word):
     """studied if you have studied a card for this word, outside the kanji decks."""
-    marked = marked_decks()
-    for deck in mw.col.db.list(
-        f"select distinct case when odid then odid else did end from cards where type != 0 and nid in {ids2str(read_decks()[4].get(word, ()))}"
-    ):
-        if not is_marked(deck, marked):
-            return STUDIED
-    return ""
+    return STUDIED if any(any(notes.values()) for notes in word_decks(word).values()) else ""
 
 
 @cache
