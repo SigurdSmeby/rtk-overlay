@@ -81,16 +81,17 @@ def bare(text):
     return list(dict.fromkeys(w.strip() for w in re.split("[・/／、,]", text) if w.strip()))
 
 
-def word_rows(text, word_list="global"):
-    """HTML with every reading of the word and how common it is; "" for a lone kanji or shape that is no word by itself."""
+def word_rows(text, word_list="global", extra=lambda word: ""):
+    """HTML with every reading of the word and how common it is, and extra(word) after the first one; "" for a lone kanji or shape that is no word by itself."""
     rows = ""
     for word in spelled(text, word_list) if text else ():
         found = readings(word, word_list)
         if not found and len(word) == 1:
             continue
+        more = extra(word)
         lines = "".join(
-            f'<div class="p"><span class="m">{escape(reading) if reading != word else ""}</span>{tag(rank, WORD_STEPS)}</div>'
-            for reading, rank in found[:MAX_READINGS]
+            f'<div class="p"><span class="m">{escape(reading) if reading != word else ""}{more if i == 0 else ""}</span>{tag(rank, WORD_STEPS)}</div>'
+            for i, (reading, rank) in enumerate(found[:MAX_READINGS])
         )
-        rows += f'<section class="p fw"><span class="kw" lang="ja">{escape(word)}</span><div class="m" lang="ja">{lines or "<span class=n>Not in the frequency list</span>"}</div></section>'
+        rows += f'<section class="p fw"><span class="kw" lang="ja">{escape(word)}</span><div class="m" lang="ja">{lines or "<span class=n>Not in the frequency list</span>" + more}</div></section>'
     return rows

@@ -476,7 +476,6 @@ def part_html(node, config=DEFAULTS, depth=1, parent=None):
         f'<div{" class=t" if depth == 1 else ""}><div class="p">{glyph_html(part) if icon(part) and not parent else f'<span class="g{" dev" if dev else ""}" lang="ja"{dev}>{icon(part) or "?" * bool(parent)}</span>'}'
         + f'<span class="m">{times and f"<b>{times}</b> "}{names_html(white, gray, dev=parent and part)}'
         + (kanji_tag(glyph, short=True) if is_kanji and config["part_frequency"] else "")
-        + (deck_html(glyph, short=True) if glyph and config["deck_tags"] else "")
         + "</span>"
         + (revert_button(part) + add_button(part) if parent else "")
         + (toggle("+ parts", "sub") if folded else "")
@@ -512,10 +511,16 @@ def other_forms(char):
     return f'<div class="t"><span class="n">Other forms</span><div class="sub">{rows}</div></div>' if rows else ""
 
 
-def deck_html(char, short=False):
+def deck_html(char):
     from .words import deck_tag  # imports from this file, so not at the top
 
-    return deck_tag(char, short)
+    return deck_tag(char)
+
+
+def word_html(word):
+    from .words import word_tag
+
+    return word_tag(word)
 
 
 def similar_html(char):
@@ -561,7 +566,7 @@ def section(char, config, extra="", is_word=False, top=""):
 def panel(word, is_open=True, config=DEFAULTS):
     """The panel, with how common the word is at the top or in its own box below, which opens and closes by itself."""
     word = re.sub(r"\[.*?\]", "", strip_html(word)).strip()  # Migaku: 二人[ふたり;a]
-    rows = word_rows(word, config["word_list"]) if config["word_frequency"] else ""
+    rows = word_rows(word, config["word_list"], word_html if config["deck_tags"] else lambda word: "") if config["word_frequency"] else ""
     separate = config["word_box"]
     kanji = kanji_panel(word, is_open, config, "" if separate else rows)
     box = ""
@@ -736,7 +741,7 @@ def field_table(linked, marked):
     decks = deck_fields()
     table, boxes, marks = QTableWidget(len(decks), 3), {}, {}
     table.setHorizontalHeaderLabels(["Deck", "Field with the kanji", "Kanji/radicals"])
-    table.horizontalHeaderItem(2).setToolTip("Mark decks that teach single kanji or radicals. Their tag is gray, and green is for your words. Decks inside a marked deck count too.")
+    table.horizontalHeaderItem(2).setToolTip("Mark decks that teach single kanji or radicals. What you have only studied there gets the tag kanji, not studied. Decks inside a marked deck count too.")
     table.verticalHeader().hide()
     table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
     table.setColumnWidth(1, 190)
@@ -823,7 +828,7 @@ def show_settings():
         "word_frequency": check(frequency, "Show how common the word is", "word_frequency", "At the top of the panel, for each reading."),
         "word_box": check(frequency, "Show the word in a separate box under the panel", "word_box"),
         "deck_tags": check(
-            decks, "Show which kanji and parts I have in my decks", "deck_tags", "Green: in your words. Gray: only in a deck marked as kanji/radicals. ✓ means you have studied it there, new that you haven't yet."
+            decks, "Show which words and kanji I have studied", "deck_tags", "studied: the word, or a word with the kanji. kanji: only studied in a deck marked as kanji/radicals."
         ),
         "dev_mode": check(dev, "Click a part to change it, and log every change", "dev_mode", f"The log is {LOG_FILE}"),
     }

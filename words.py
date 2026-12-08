@@ -8,9 +8,11 @@ from html import escape
 from anki.utils import ids2str, strip_html
 from aqt import dialogs, mw
 
+from .frequency import bare
 from . import ANSWER_FIELDS, KANJI, RADICALS, RTK, linked_field, settings, tree
 
 MAX_SIMILAR, MIN_SCORE = 4, 0.5
+STUDIED = ' <span class="r have">studied</span>'
 # look alike without sharing parts
 GROUPS = """観勧歓権 遠園 根眼限銀 土士 未末 千干 人入八 大犬太 日目白曰 己已巳 牛午 石右 名各 問間聞 力刀 九丸 水氷永 木本 王玉主 夫失矢天
 貝見具 鳥島烏 冷治 待侍持 輪輸 綱網 緑縁録 微徴 幣弊 爪瓜 季委 享亨 衰哀衷 遣遺 困因囚 申甲由 住往 若苦 右左 北比 考老 活話 住注
@@ -20,11 +22,12 @@ GROUPS = """観勧歓権 遠園 根眼限銀 土士 未末 千干 人入八 大�
 @cache
 def read_decks():
     """({word: (reading, romaji, meaning)}, {kanji: notes about only it}, {kanji: notes with a longer word that has it},
-    {decks for single kanji, going by their field}).
+    {decks for single kanji, going by their field}, {word: its notes}, where 説明(する) is also under 説明).
 
     Kept until something calls read_decks.cache_clear().
     """
-    words, alone, inside, kanji_decks, fields, linked = {}, {}, {}, set(), settings()["fields"], {}
+    words, alone, inside, kanji_decks, notes_of = {}, {}, {}, set(), {}
+    fields, linked = settings()["fields"], {}
     for note_id, deck_id in mw.col.db.all(
         "select nid, min(case when odid then odid else did end) from cards group by nid order by nid"
     ):
@@ -37,6 +40,8 @@ def read_decks():
         word = re.sub(r"\[.*?\]", "", strip_html(note[linked[key]])).strip()  # Migaku: 二人[ふたり;a]
         for char in {word} if len(word) == 1 else set(KANJI.findall(word)):
             (alone if char == word else inside).setdefault(char, set()).add(note_id)
+        for written in {word, *bare(word)}:
+            notes_of.setdefault(written, set()).add(note_id)
         if linked[key] in ANSWER_FIELDS:  # single kanji are not words
             kanji_decks.add(str(deck_id))
             continue
@@ -48,7 +53,7 @@ def read_decks():
         )
         if word and (word not in words or not words[word][0]):
             words[word] = row
-    return words, alone, inside, kanji_decks
+    return words, alone, inside, kanji_decks, notes_of
 
 
 def my_words():
@@ -61,9 +66,13 @@ def marked_decks():
     return read_decks()[3] if marked is None else set(marked)
 
 
+def is_marked(deck, marked):
+    return bool(marked & {str(deck), *(str(d["id"]) for d in mw.col.decks.parents(deck))})
+
+
 def in_decks(char):
     """[(deck id, is it a kanji deck, kanji it has a card for or "" for words with it, its notes {id: studied})], word decks first"""
-    _, alone, inside, _ = read_decks()
+    _, alone, inside, *_ = read_decks()
     main = RADICALS.get(char, (char,))[0]
     single = char if char in alone else main  # 扌 is on the card for 手
     marked, found = marked_decks(), []
@@ -75,8 +84,7 @@ def in_decks(char):
         ):
             decks.setdefault(deck, {})[note] = studied
         for deck, found_notes in decks.items():
-            family = {str(deck), *(str(d["id"]) for d in mw.col.decks.parents(deck))}
-            is_kanji = bool(family & marked)
+            is_kanji = is_marked(deck, marked)
             if is_kanji or about in ("", char):  # the word 手 has no 扌 in it
                 found.append((deck, is_kanji, about, found_notes))
     return sorted(found, key=lambda row: (row[1], mw.col.decks.name(row[0]), row[2] == ""))
@@ -110,17 +118,23 @@ def show_cards(deck, notes):
         dialogs.open("Browser", mw, card=mw.col.get_card(cards[0]), search=(f"cid:{','.join(map(str, cards))}",))
 
 
-def deck_tag(char, short=False):
-    """Green if it is in your word decks, gray if only in a kanji deck. ✓ if you have studied it there, else new."""
-    found = in_decks(char)
-    if not found:
+def deck_tag(char):
+    """studied if you have studied a word with this kanji, kanji if you have only studied it in a kanji deck."""
+    where = {is_kanji for _, is_kanji, _, notes in in_decks(char) if any(notes.values())}
+    if not where:
         return ""
-    only_kanji = found[0][1]  # word decks come first
-    studied = any(any(notes.values()) for _, is_kanji, _, notes in found if is_kanji == only_kanji)
-    where = "kanji deck" if only_kanji else "my words"
-    text = ("✓" if studied else "new") if short else (f"✓ {where}" if studied else f"{where}, new")
-    tip = " · ".join(f"{mw.col.decks.name(deck).split('::')[-1]} ({describe(char, about, notes)})" for deck, _, about, notes in found)
-    return f' <span class="r{"" if only_kanji else " have"}" title="{escape(tip)}">{text}</span>'
+    return STUDIED if False in where else ' <span class="r" title="Studied in a kanji deck, but not in a word">kanji</span>'
+
+
+def word_tag(word):
+    """studied if you have studied a card for this word, outside the kanji decks."""
+    marked = marked_decks()
+    for deck in mw.col.db.list(
+        f"select distinct case when odid then odid else did end from cards where type != 0 and nid in {ids2str(read_decks()[4].get(word, ()))}"
+    ):
+        if not is_marked(deck, marked):
+            return STUDIED
+    return ""
 
 
 @cache

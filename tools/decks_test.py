@@ -10,13 +10,15 @@ tm=c.models.new_template("a"); tm["qfmt"]="{{Word}}"; tm["afmt"]="x"; c.models.a
 def add(x,d): n=c.new_note(mt); n["Word"]=x; c.add_note(n,d); return n.cards()[0]
 a,b,k=add("龘龘[よみ]",did),add("龘x",did),add("龘",kid); h=add("𪚥",kid); w.read_decks.cache_clear()
 name=c.decks.name; mine=lambda ch:[(name(d),k,ab,len(ns),sum(ns.values())) for d,k,ab,ns in w.in_decks(ch) if name(d).startswith("RTKTEST")]
-K=[str(kid)]; cfg["kanji_decks"]=K; green=lambda ch:' have"' in w.deck_tag(ch,True)
-assert mine("龘")==[("RTKTEST::Words",False,"",2,0),("RTKTEST::Single",True,"龘",1,0)],mine("龘"); assert ">new<" in w.deck_tag("龘",True) and green("龘") and "my words, new" in w.deck_tag("龘")
-k.type=2; k.queue=2; k.ivl=5; c.update_card(k); assert ">new<" in w.deck_tag("龘",True) and green("龘")  # studied, but not as a word
-a.type=2; a.queue=2; a.ivl=5; a.reps=0; c.update_card(a); assert mine("龘")[0][4]==1 and ">✓<" in w.deck_tag("龘",True) and "✓ my words" in w.deck_tag("龘"),"must show without reading the decks again"
-h.reps=9; c.update_card(h); assert ">new<" in w.deck_tag("𪚥",True) and not green("𪚥") and "kanji deck, new" in w.deck_tag("𪚥")  # reset to new after old reviews
-h.type=2; h.queue=2; h.ivl=5; c.update_card(h); assert ">✓<" in w.deck_tag("𪚥",True) and not green("𪚥"); cfg["kanji_decks"]=[]; assert green("𪚥")
-cfg["kanji_decks"]=[str(c.decks.id("RTKTEST"))]; assert not green("𪚥") and not green("龘"); cfg["kanji_decks"]=K  # decks inside a marked one
+K=[str(kid)]; cfg["kanji_decks"]=K; tag=lambda ch:re.sub("<[^>]+>","",w.deck_tag(ch)).strip(); wtag=lambda x:re.sub("<[^>]+>","",w.word_tag(x)).strip()
+def study(x): x.type=2; x.queue=2; x.ivl=5; c.update_card(x)
+assert mine("龘")==[("RTKTEST::Words",False,"",2,0),("RTKTEST::Single",True,"龘",1,0)],mine("龘"); assert tag("龘")=="" and wtag("龘龘")==""
+study(k); assert tag("龘")=="kanji" and wtag("龘")==""  # studied, but not as a word
+study(a); assert tag("龘")=="studied" and wtag("龘龘")=="studied" and wtag("龘x")=="" and ' have"' in w.deck_tag("龘"),"must show without reading the decks again"
+h.reps=9; c.update_card(h); assert tag("𪚥")==""  # reset to new after old reviews
+study(h); assert tag("𪚥")=="kanji"; cfg["kanji_decks"]=[]; assert tag("𪚥")=="studied"==wtag("𪚥")
+cfg["kanji_decks"]=[str(c.decks.id("RTKTEST"))]; assert tag("𪚥")==tag("龘")=="kanji" and wtag("龘龘")==""; cfg["kanji_decks"]=K  # decks inside a marked one
+study(add("齉齉(する)",did)); w.read_decks.cache_clear(); assert wtag("齉齉")==wtag("齉齉(する)")=="studied"
 assert w.in_decks("龗")==[] and w.deck_tag("龗")=="" and not w.in_decks("x") and "Not in" in w.decks_html("龗")
 h_=w.decks_html("龘"); assert ">Words</button>" in h_ and "2 words, 1 studied" in h_ and ">Single</button>" in h_; c.decks.rename(kid,"RTKTEST::All in one Kanji"); assert ">All in o…</button>" in w.decks_html("龘")
 opened=[]; w.dialogs=type("X",(),{"open":staticmethod(lambda *x,**y:opened.append((x[0],y)))}); w.show_cards(*re.findall(r'data-do="cards:([^"]+)"',h_)[0].split("&#9;")); assert opened[0][0]=="Browser" and set(c.find_cards(opened[0][1]["search"][0]))=={a.id,b.id}
@@ -24,9 +26,11 @@ add("手",did); z=add("手",kid); w.read_decks.cache_clear(); assert mine("扌")
 cfg["kanji_decks"]=None; print("marked by field:",[name(int(d)) for d in w.marked_decks()])
 for bad in ("x",5,{}): cfg["kanji_decks"]=bad; assert m.settings()["kanji_decks"] is None
 cfg["kanji_decks"]=None
-D=m.DEFAULTS; on=m.panel("勝",True,{**D,"deck_tags":True}); off=m.panel("勝",True,D); assert ' have"' in on or ">new<" in on; assert "my words" not in off and not m.settings()["deck_tags"]
+D=m.DEFAULTS; ON={**D,"deck_tags":True}; text=lambda h:re.sub("<[^>]+>"," ",h); on,off=m.panel("齉齉",True,ON),m.panel("齉齉",True,D); assert on.count(">studied<")==2 and ">studied<" not in off and not m.settings()["deck_tags"],text(on)
+assert m.panel("持",True,ON).count("in a kanji deck")+m.panel("持",True,ON).count(">studied<")<=2  # no tags on parts
 ix=s.Index(); assert "In your decks:" in ix.html("勝") and "Not in your decks" in ix.html("龗") or print("龗:",re.sub("<[^>]+>"," ",ix.html("龗"))[:200])
-for ch in "勝人扌亻𠂉龹解": print(ch,"|",re.sub("<[^>]+>"," ",w.decks_html(ch)),"|",re.sub("<[^>]+>","",w.deck_tag(ch)),green(ch))
+cfg["deck_tags"]=True; h=ix.html("齉"); assert h.count(">studied<")==2,text(h); cfg["deck_tags"]=False; assert ">studied<" not in ix.html("齉"); cfg["deck_tags"]=True
+for ch in "勝人扌亻𠂉龹解": print(ch,"|",re.sub("<[^>]+>"," ",w.decks_html(ch)),"|",tag(ch))
 t=time.time(); m.panel("説明",True,{**D,"deck_tags":True}); print("panel ms with",int(1000*(time.time()-t))); t=time.time(); m.panel("説明",True,D); print("without",int(1000*(time.time()-t)))
 T='<!doctype html><meta charset=utf8><body class=nightMode style="background:#222;color:#eee;font-family:sans-serif">'
 open(sys.argv[5],"w").write(T+m.STYLE+m.panel("勝つ",True,{**D,"deck_tags":True,"part_frequency":True}))

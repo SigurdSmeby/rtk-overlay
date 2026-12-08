@@ -134,8 +134,8 @@ Open them with **Tools > RTK Overlay settings…**
 
 **Decks**
 
-- **Which kanji and parts I have:** puts a tag on each kanji and part that is in your decks. Green means it is in one of your words, gray that it is only in a kanji or radical deck. **✓** means you have studied it there, **new** that you haven't yet.
-- **Kanji/radicals:** mark the decks that teach single kanji or radicals, so they get the gray tag. Decks with a `Kanji` or `Radical` field are marked from the start.
+- **Which words and kanji I have studied:** puts a tag on words and kanji, in the panel and in the search. A kanji gets **studied** if you have studied a word with it, and **kanji** if you have only studied it in a kanji or radical deck. A word gets **studied** if you have studied a card for it.
+- **Kanji/radicals:** mark the decks that teach single kanji or radicals. Decks with a `Kanji` or `Radical` field are marked from the start.
 - **Field with the kanji:** which field to use for each deck, or **Off** to hide the panel there.
 
 **Dev mode** is explained [above](#dev-mode).

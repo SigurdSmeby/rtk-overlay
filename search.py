@@ -30,7 +30,7 @@ from . import (
     tree,
 )
 from .frequency import WORD_STEPS, bare, matches, ranks_of, tag
-from .words import decks_html, my_words, read_decks
+from .words import decks_html, my_words, read_decks, word_tag
 
 KANA = re.compile(r"[ぁ-ヿ]")
 MAX_SECTIONS, MAX_WORDS, MAX_MATCHES = 6, 100, 5
@@ -161,9 +161,10 @@ class Index:
         return rows and f'<div class="n">Exact matches in the {config["word_list"].title()} word list</div>{rows}'
 
     def word_list(self, words):
+        studied = word_tag if settings()["deck_tags"] else lambda word: ""
         rows = "".join(
             f'<div class="w"><button type="button" class="c" lang="ja" data-do="find:{escape(w)}">{escape(w)}</button><span>'
-            f'<span class="n">{escape(self.words[w][0])}</span> {escape(self.words[w][2])} {self.tags.get(w, "")}</span></div>'
+            f'<span class="n">{escape(self.words[w][0])}</span> {escape(self.words[w][2])} {self.tags.get(w, "")}{studied(w)}</span></div>'
             for w in words[:MAX_WORDS]
         )
         return rows + (f'<div class="n">and {len(words) - MAX_WORDS} more</div>' if len(words) > MAX_WORDS else "")
