@@ -74,7 +74,7 @@ You can type:
 - a kanji or part: `解` or `氵`
 - a name in English: `water` or `temple`
 
-The results show the kanji, which other kanji use it, and your own words with it and how common they are. If you type a Japanese word, you also get up to five words from the frequency list that you have no card for. They must be written or read exactly like what you typed. Under each kanji you see which of your decks it is in. Click anything to look that up, and **Back** to return.
+The results show the kanji, which other kanji use it, and your own words with it and how common they are. If you type a Japanese word, you also get up to five words from the frequency list that you have no card for. They must be written or read exactly like what you typed. Under "Your words with" you see which of your decks have the kanji. Click a deck to open those cards in Anki's browser. Click anything to look that up, and **Back** to return.
 
 <img src="images/search.png" alt="The search window with 寺: its parts, a story, similar kanji, kanji that use it and words with it" width="480">
 
@@ -134,7 +134,8 @@ Open them with **Tools > RTK Overlay settings…**
 
 **Decks**
 
-- **Which kanji and parts I have:** puts a tag on each kanji and part that is in your decks. **✓** means you have studied a card with it, also if it is only part of a word. **new** means you have the card but haven't studied it. Hold the mouse over the tag to see which deck.
+- **Which kanji and parts I have:** puts a tag on each kanji and part that is in your decks. Green means it is in one of your words, gray that it is only in a kanji or radical deck. **✓** means you have studied it there, **new** that you haven't yet.
+- **Kanji/radicals:** mark the decks that teach single kanji or radicals, so they get the gray tag. Decks with a `Kanji` or `Radical` field are marked from the start.
 - **Field with the kanji:** which field to use for each deck, or **Off** to hide the panel there.
 
 **Dev mode** is explained [above](#dev-mode).

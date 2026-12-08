@@ -30,7 +30,7 @@ from . import (
     tree,
 )
 from .frequency import WORD_STEPS, bare, matches, ranks_of, tag
-from .words import decks_text, my_words, read_decks
+from .words import decks_html, my_words, read_decks
 
 KANA = re.compile(r"[ぁ-ヿ]")
 MAX_SECTIONS, MAX_WORDS, MAX_MATCHES = 6, 100, 5
@@ -42,6 +42,8 @@ body{margin:0}
 #rtk .u{display:inline-block;margin:4px 0;padding:2px 10px;opacity:1;background:#7b3fb5;color:#fff}
 #rtk .u:hover{background:#9350d3}
 #rtk .o{opacity:.45}
+#rtk .deck{display:inline-block;margin:2px 14px 4px 0;font-size:calc(var(--f)*.87)}
+#rtk .deck button{font-size:inherit;opacity:1;text-decoration:underline;padding:0 4px 0 0}
 #rtk .w{display:flex;gap:10px;align-items:baseline}
 #rtk .w .c{font-size:calc(var(--f)*1.13)}
 </style><div id="rtk" class="search" onclick="ON_CLICK"></div><script>
@@ -182,7 +184,8 @@ class Index:
             title = f"Kanji with {form}" if form == part else f"Kanji with the form {form}"
             out += block(title, kanji, self.chips(kanji), is_open and form == part)
         words = sorted((w for w in self.words if part in w), key=len) if len(part) == 1 else []
-        return out + block(f"Your words with {part}", words, self.word_list(words), is_open)
+        decks = decks_html(part) if len(part) == 1 else ""
+        return out + (block(f"Your words with {part}", words, decks + self.word_list(words), is_open) or f'<div class="a">{decks}</div>')
 
     def html(self, query, picking=False):
         query = query.strip()
@@ -207,9 +210,7 @@ class Index:
             use += (symbol_button(part) if len(part) == 1 else "") + "</div>"
             extra = self.appears_in(part, len(parts) == 1)
             extra += f'<div class="a">{listed}</div>' if single and listed else ""
-            decks = decks_text(part) if len(part) == 1 else ""
-            where = f'<div class="n">{escape(f"In your decks: {decks}" if decks else "Not in your decks")}</div>'
-            sections += section(part, config, extra, is_word=single, top=use if picking else where)
+            sections += section(part, config, extra, is_word=single, top=use if picking else "")
         if others:
             sections += f'<section><div class="n">Similar names ({len(others)})</div>{self.chips(others[:MAX_WORDS])}</section>'
         sections = typed + sections

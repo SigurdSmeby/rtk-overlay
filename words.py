@@ -6,7 +6,7 @@ from functools import cache
 from html import escape
 
 from anki.utils import ids2str, strip_html
-from aqt import mw
+from aqt import dialogs, mw
 
 from . import ANSWER_FIELDS, KANJI, RADICALS, RTK, linked_field, settings, tree
 
@@ -19,11 +19,12 @@ GROUPS = """観勧歓権 遠園 根眼限銀 土士 未末 千干 人入八 大�
 
 @cache
 def read_decks():
-    """({word: (reading, romaji, meaning)}, {kanji: notes about only it}, {kanji: notes with a longer word that has it}).
+    """({word: (reading, romaji, meaning)}, {kanji: notes about only it}, {kanji: notes with a longer word that has it},
+    {decks for single kanji, going by their field}).
 
     Kept until something calls read_decks.cache_clear().
     """
-    words, alone, inside, fields, linked = {}, {}, {}, settings()["fields"], {}
+    words, alone, inside, kanji_decks, fields, linked = {}, {}, {}, set(), settings()["fields"], {}
     for note_id, deck_id in mw.col.db.all(
         "select nid, min(case when odid then odid else did end) from cards group by nid order by nid"
     ):
@@ -37,6 +38,7 @@ def read_decks():
         for char in {word} if len(word) == 1 else set(KANJI.findall(word)):
             (alone if char == word else inside).setdefault(char, set()).add(note_id)
         if linked[key] in ANSWER_FIELDS:  # single kanji are not words
+            kanji_decks.add(str(deck_id))
             continue
         first = lambda *names: next((strip_html(note[f]).strip() for f in names if f in note and note[f]), "")
         row = (
@@ -46,48 +48,79 @@ def read_decks():
         )
         if word and (word not in words or not words[word][0]):
             words[word] = row
-    return words, alone, inside
+    return words, alone, inside, kanji_decks
 
 
 def my_words():
     return read_decks()[0]
 
 
+def marked_decks():
+    """Ids of the kanji and radical decks: the ones marked in the settings, or going by their field if you never saved any."""
+    marked = settings()["kanji_decks"]
+    return read_decks()[3] if marked is None else set(marked)
+
+
 def in_decks(char):
-    """[(deck, kanji it has a card for or "" for words with it, how many notes, how many of them studied)]"""
-    _, alone, inside = read_decks()
+    """[(deck id, is it a kanji deck, kanji it has a card for or "" for words with it, its notes {id: studied})], word decks first"""
+    _, alone, inside, _ = read_decks()
     main = RADICALS.get(char, (char,))[0]
     single = char if char in alone else main  # 扌 is on the card for 手
-    found = []
+    marked, found = marked_decks(), []
     for about, notes in ((single, alone.get(single)), ("", inside.get(char))):
-        if notes:  # the status is read each time, so it is right after every review
-            rows = mw.col.db.all(
-                "select deck, count(), sum(studied) from (select case when odid then odid else did end as deck, max(type != 0) as studied"
-                f" from cards where nid in {ids2str(notes)} group by deck, nid) group by deck"
-            )
-            found += sorted((mw.col.decks.name(deck), about, count, studied) for deck, count, studied in rows)
-    return found
+        decks = {}  # the status is read each time, so it is right after every review
+        for deck, note, studied in mw.col.db.all(
+            "select case when odid then odid else did end as deck, nid, max(type != 0)"
+            f" from cards where nid in {ids2str(notes or ())} group by deck, nid"
+        ):
+            decks.setdefault(deck, {})[note] = studied
+        for deck, found_notes in decks.items():
+            family = {str(deck), *(str(d["id"]) for d in mw.col.decks.parents(deck))}
+            is_kanji = bool(family & marked)
+            if is_kanji or about in ("", char):  # the word 手 has no 扌 in it
+                found.append((deck, is_kanji, about, found_notes))
+    return sorted(found, key=lambda row: (row[1], mw.col.decks.name(row[0]), row[2] == ""))
 
 
-def decks_text(char):
-    """Kanji Radical (card for 手, studied) · Manabi (9 words, 7 studied)"""
-    def one(deck, about, count, studied):
-        name = deck.split("::")[-1]
-        if not about:
-            return f"{name} ({count} word{'s' * (count != 1)}, {studied} studied)"
-        return f"{name} ({f'card for {about}, ' if about != char else ''}{'studied' if studied else 'not studied'})"
+def describe(char, about, notes):
+    if not about:
+        return f"{len(notes)} word{'s' * (len(notes) != 1)}, {sum(notes.values())} studied"
+    return (f"card for {about}, " if about != char else "") + ("studied" if any(notes.values()) else "not studied")
 
-    return " · ".join(one(*row) for row in in_decks(char))
+
+def decks_html(char):
+    """Every deck that has it, with the start of its name. A click shows the cards in Anki's browser."""
+    chips = []
+    for deck, _, about, notes in in_decks(char):
+        full = mw.col.decks.name(deck)
+        name = full.split("::")[-1]
+        name = name if len(name) <= 8 else name[:8].rstrip() + "…"
+        do = f"cards:{deck}&#9;{','.join(map(str, notes))}"
+        chips.append(f'<span class="deck"><button type="button" data-do="{do}" title="Show in {escape(full)}">{escape(name)}</button><span class="n">{describe(char, about, notes)}</span></span>')
+    return f'<div class="n">In your decks:</div><div>{" ".join(chips)}</div>' if chips else '<div class="n">Not in your decks</div>'
+
+
+def show_cards(deck, notes):
+    """Open Anki's browser with one card for each note."""
+    ids = [int(n) for n in notes.split(",")]
+    cards = mw.col.db.list(
+        f"select id from cards where nid in {ids2str(ids)} and (did = ? or odid = ?) group by nid having ord = min(ord)", int(deck), int(deck)
+    )
+    if cards:
+        dialogs.open("Browser", mw, card=mw.col.get_card(cards[0]), search=(f"cid:{','.join(map(str, cards))}",))
 
 
 def deck_tag(char, short=False):
-    """✓ if you have studied a card with it, "new" if you only have the card; nothing if it is in none of your decks."""
+    """Green if it is in your word decks, gray if only in a kanji deck. ✓ if you have studied it there, else new."""
     found = in_decks(char)
     if not found:
         return ""
-    studied = any(row[3] for row in found)
-    text = ("✓" if studied else "new") if short else ("✓ studied" if studied else "in my decks, new")
-    return f' <span class="r{" have" if studied else ""}" title="{escape(decks_text(char))}">{text}</span>'
+    only_kanji = found[0][1]  # word decks come first
+    studied = any(any(notes.values()) for _, is_kanji, _, notes in found if is_kanji == only_kanji)
+    where = "kanji deck" if only_kanji else "my words"
+    text = ("✓" if studied else "new") if short else (f"✓ {where}" if studied else f"{where}, new")
+    tip = " · ".join(f"{mw.col.decks.name(deck).split('::')[-1]} ({describe(char, about, notes)})" for deck, _, about, notes in found)
+    return f' <span class="r{"" if only_kanji else " have"}" title="{escape(tip)}">{text}</span>'
 
 
 @cache

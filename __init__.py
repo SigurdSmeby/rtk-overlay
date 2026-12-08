@@ -38,6 +38,7 @@ from aqt.qt import (
     QSpinBox,
     QTableWidget,
     QTableWidgetItem,
+    Qt,
     QTimer,
 )
 from aqt.utils import askUser
@@ -229,7 +230,7 @@ def color_of(char, hit):
 
 KANJI = re.compile(r"[㐀-䶿一-鿿豈-﫿\U00020000-\U000323AF]")  # the last range is rare ones, e.g. 𠂉
 
-DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "deck_tags": False, "kanji_frequency": True, "part_frequency": False, "word_frequency": True, "word_list": "global", "word_box": False, "word_open": True, "dev_mode": False, "dev_view": True, "fields": {}}
+DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "deck_tags": False, "kanji_decks": None, "kanji_frequency": True, "part_frequency": False, "word_frequency": True, "word_list": "global", "word_box": False, "word_open": True, "dev_mode": False, "dev_view": True, "fields": {}}
 LIMITS = {"width": (200, 2000), "width_min": (150, 2000), "width_percent": (10, 100), "text_size": (10, 30), "stories": (0, 4), "levels": (0, 6)}  # levels 0 = all
 
 STYLE = """<style>
@@ -604,6 +605,8 @@ def settings():
     config["word_open"] = mw.pm.profile.get(WORD_KEY, True)
     for key in ("other_forms", "similar", "deck_tags", "kanji_frequency", "part_frequency", "word_frequency", "word_box"):
         config[key] = saved[key] if type(saved.get(key)) is bool else DEFAULTS[key]
+    marked = saved.get("kanji_decks")
+    config["kanji_decks"] = [d for d in marked if isinstance(d, str)] if isinstance(marked, list) else None
     fields = saved.get("fields")
     config["fields"] = {k: v for k, v in fields.items() if isinstance(v, str)} if isinstance(fields, dict) else {}
     return config
@@ -682,12 +685,13 @@ def toggle_dev_view():
 
 def on_js_message(handled, message, context):
     command, _, target = message.partition(":")
-    if command in ("rtk-find", "rtk-edit", "rtk-part", "rtk-pick", "rtk-symbol", "rtk-word", "rtk-name", "rtk-newname", "rtk-revert", "rtk-revertall", "rtk-devview", "rtk-favorite"):
-        from . import edit, search
+    if command in ("rtk-find", "rtk-edit", "rtk-part", "rtk-pick", "rtk-symbol", "rtk-word", "rtk-name", "rtk-newname", "rtk-revert", "rtk-revertall", "rtk-devview", "rtk-favorite", "rtk-cards"):
+        from . import edit, search, words
 
         actions = {
             "rtk-find": search.show_search,
             "rtk-edit": edit.show_edit,
+            "rtk-cards": lambda t: words.show_cards(*t.split("\t")),
             "rtk-part": lambda t: search.start_pick(*t.split("\t")),
             "rtk-pick": search.finish_pick,
             "rtk-symbol": search.pick_symbol,
@@ -727,17 +731,18 @@ def deck_fields():
     ]
 
 
-def field_table(linked):
-    """(table, {deck id: combo box}); a box's data is the field, "" for off or None for automatic."""
+def field_table(linked, marked):
+    """(table, {deck id: combo box}, {deck id: item with a checkmark for kanji decks}); a box's data is the field, "" for off or None for automatic."""
     decks = deck_fields()
-    table, boxes = QTableWidget(len(decks), 2), {}
-    table.setHorizontalHeaderLabels(["Deck", "Field with the kanji"])
+    table, boxes, marks = QTableWidget(len(decks), 3), {}, {}
+    table.setHorizontalHeaderLabels(["Deck", "Field with the kanji", "Kanji/radicals"])
+    table.horizontalHeaderItem(2).setToolTip("Mark decks that teach single kanji or radicals. Their tag is gray, and green is for your words. Decks inside a marked deck count too.")
     table.verticalHeader().hide()
     table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
     table.setColumnWidth(1, 190)
     table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
     table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-    table.setMinimumSize(520, 260)
+    table.setMinimumSize(560, 260)
     for row, (deck_id, name, fields) in enumerate(decks):
         item = QTableWidgetItem("    " * name.count("::") + name.split("::")[-1])
         item.setToolTip(name)
@@ -752,7 +757,13 @@ def field_table(linked):
         box.setCurrentIndex(0 if chosen is None else box.findData(chosen))
         table.setCellWidget(row, 1, box)
         boxes[str(deck_id)] = box
-    return table, boxes
+        mark = QTableWidgetItem()
+        mark.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+        mark.setCheckState(Qt.CheckState.Checked if str(deck_id) in marked else Qt.CheckState.Unchecked)
+        mark.setToolTip(f"{name} is a kanji or radical deck")
+        table.setItem(row, 2, mark)
+        marks[str(deck_id)] = mark
+    return table, boxes, marks
 
 
 def show_settings():
@@ -812,7 +823,7 @@ def show_settings():
         "word_frequency": check(frequency, "Show how common the word is", "word_frequency", "At the top of the panel, for each reading."),
         "word_box": check(frequency, "Show the word in a separate box under the panel", "word_box"),
         "deck_tags": check(
-            decks, "Show which kanji and parts I have in my decks", "deck_tags", "✓ means you have studied a card with it, new that you haven't yet. Hold the mouse over it to see which deck."
+            decks, "Show which kanji and parts I have in my decks", "deck_tags", "Green: in your words. Gray: only in a deck marked as kanji/radicals. ✓ means you have studied it there, new that you haven't yet."
         ),
         "dev_mode": check(dev, "Click a part to change it, and log every change", "dev_mode", f"The log is {LOG_FILE}"),
     }
@@ -830,7 +841,9 @@ def show_settings():
     frequency.addRow(source)
     checks["word_box"].setEnabled(config["word_frequency"])
     checks["word_frequency"].toggled.connect(checks["word_box"].setEnabled)
-    table, field_boxes = field_table(config["fields"])
+    from .words import marked_decks, read_decks
+
+    table, field_boxes, marks = field_table(config["fields"], marked_decks())
     decks.addRow(table)
     decks.addRow(QLabel("Automatic: same as the deck above it, otherwise the field Word, or Kanji if there is no Word.", wordWrap=True))
     buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
@@ -842,9 +855,8 @@ def show_settings():
         new |= {"side": side.currentText().lower(), "word_list": word_list.currentData()} | {key: box.isChecked() for key, box in checks.items()}
         chosen = {deck: box.currentData() for deck, box in field_boxes.items()}
         new["fields"] = {k: v for k, v in (config["fields"] | chosen).items() if v is not None}
+        new["kanji_decks"] = [deck for deck, mark in marks.items() if mark.checkState() == Qt.CheckState.Checked]
         mw.addonManager.writeConfig(__name__, new)
-        from .words import read_decks
-
         read_decks.cache_clear()  # the fields may have changed
         refresh(keep_folds=False)  # the old folds would hide a new number of levels
 
