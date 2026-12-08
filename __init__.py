@@ -263,8 +263,8 @@ font-size:var(--f);line-height:1.45;background:#fff;color:#222;border:1px solid 
 :is(#rtk,#rtk-word) .fw{gap:14px}
 :is(#rtk,#rtk-word) .fw .kw{flex:none;max-width:50%}
 :is(#rtk,#rtk-word) .fw .p{flex-wrap:wrap;row-gap:0}
-#rtk .have{border-color:#2e9e5b;color:#2e7d4f}
-.nightMode #rtk .have{color:#7fd6a0}
+:is(#rtk,#rtk-word) .have{border-color:#2e9e5b;color:#2e7d4f}
+.nightMode :is(#rtk,#rtk-word) .have{color:#7fd6a0}
 :is(#rtk,#rtk-word) .f0{border-color:#2e9e5b}
 :is(#rtk,#rtk-word) .f1{border-color:#3b8fd0}
 :is(#rtk,#rtk-word) .f2{border-color:#d19a1c}

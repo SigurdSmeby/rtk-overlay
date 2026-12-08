@@ -4,7 +4,7 @@ An Anki add-on for learning Japanese. It shows a panel beside your card that exp
 
 ![A card for 朝 with the panel beside it](images/panel.png)
 
-Here the word has its own box and the parts have ratings too. Both are off at first, and you can turn them on in the [settings](#settings).
+Here the word has its own box, the parts have ratings, and words and kanji you have studied are tagged. These are off at first, and you can turn them on in the [settings](#settings).
 
 The names come from *Remembering the Kanji* (RTK). All data is in the add-on, so it works offline. Your decks are only read, never changed.
 
