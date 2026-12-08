@@ -1,13 +1,14 @@
-"""Your own words, read from the decks, and the kanji in them that are easy to mix up."""
+"""Your own words, read from the decks, the kanji in them that are easy to mix up, and which decks have a kanji."""
 import math
 import re
 from collections import Counter
 from functools import cache
+from html import escape
 
-from anki.utils import strip_html
+from anki.utils import ids2str, strip_html
 from aqt import mw
 
-from . import ANSWER_FIELDS, KANJI, RTK, linked_field, settings, tree
+from . import ANSWER_FIELDS, KANJI, RADICALS, RTK, linked_field, settings, tree
 
 MAX_SIMILAR, MIN_SCORE = 4, 0.5
 # look alike without sharing parts
@@ -17,9 +18,12 @@ GROUPS = """観勧歓権 遠園 根眼限銀 土士 未末 千干 人入八 大�
 
 
 @cache
-def my_words():
-    """{word: (reading, romaji, meaning)}. Kept until something calls my_words.cache_clear()."""
-    words, fields, linked = {}, settings()["fields"], {}
+def read_decks():
+    """({word: (reading, romaji, meaning)}, {kanji: notes about only it}, {kanji: notes with a longer word that has it}).
+
+    Kept until something calls read_decks.cache_clear().
+    """
+    words, alone, inside, fields, linked = {}, {}, {}, settings()["fields"], {}
     for note_id, deck_id in mw.col.db.all(
         "select nid, min(case when odid then odid else did end) from cards group by nid order by nid"
     ):
@@ -27,9 +31,13 @@ def my_words():
         key = deck_id, note.mid
         if key not in linked:
             linked[key] = linked_field(deck_id, note, fields)
-        if linked[key] in ANSWER_FIELDS or linked[key] not in note:  # single kanji are not words
+        if linked[key] not in note:
             continue
         word = re.sub(r"\[.*?\]", "", strip_html(note[linked[key]])).strip()  # Migaku: 二人[ふたり;a]
+        for char in {word} if len(word) == 1 else set(KANJI.findall(word)):
+            (alone if char == word else inside).setdefault(char, set()).add(note_id)
+        if linked[key] in ANSWER_FIELDS:  # single kanji are not words
+            continue
         first = lambda *names: next((strip_html(note[f]).strip() for f in names if f in note and note[f]), "")
         row = (
             first("Word Hiragana", "Reading"),
@@ -38,7 +46,48 @@ def my_words():
         )
         if word and (word not in words or not words[word][0]):
             words[word] = row
-    return words
+    return words, alone, inside
+
+
+def my_words():
+    return read_decks()[0]
+
+
+def in_decks(char):
+    """[(deck, kanji it has a card for or "" for words with it, how many notes, how many of them studied)]"""
+    _, alone, inside = read_decks()
+    main = RADICALS.get(char, (char,))[0]
+    single = char if char in alone else main  # 扌 is on the card for 手
+    found = []
+    for about, notes in ((single, alone.get(single)), ("", inside.get(char))):
+        if notes:  # the status is read each time, so it is right after every review
+            rows = mw.col.db.all(
+                "select deck, count(), sum(studied) from (select case when odid then odid else did end as deck, max(type != 0) as studied"
+                f" from cards where nid in {ids2str(notes)} group by deck, nid) group by deck"
+            )
+            found += sorted((mw.col.decks.name(deck), about, count, studied) for deck, count, studied in rows)
+    return found
+
+
+def decks_text(char):
+    """Kanji Radical (card for 手, studied) · Manabi (9 words, 7 studied)"""
+    def one(deck, about, count, studied):
+        name = deck.split("::")[-1]
+        if not about:
+            return f"{name} ({count} word{'s' * (count != 1)}, {studied} studied)"
+        return f"{name} ({f'card for {about}, ' if about != char else ''}{'studied' if studied else 'not studied'})"
+
+    return " · ".join(one(*row) for row in in_decks(char))
+
+
+def deck_tag(char, short=False):
+    """✓ if you have studied a card with it, "new" if you only have the card; nothing if it is in none of your decks."""
+    found = in_decks(char)
+    if not found:
+        return ""
+    studied = any(row[3] for row in found)
+    text = ("✓" if studied else "new") if short else ("✓ studied" if studied else "in my decks, new")
+    return f' <span class="r{" have" if studied else ""}" title="{escape(decks_text(char))}">{text}</span>'
 
 
 @cache

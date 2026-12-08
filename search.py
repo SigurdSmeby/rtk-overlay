@@ -30,7 +30,7 @@ from . import (
     tree,
 )
 from .frequency import WORD_STEPS, bare, matches, ranks_of, tag
-from .words import my_words
+from .words import decks_text, my_words, read_decks
 
 KANA = re.compile(r"[ぁ-ヿ]")
 MAX_SECTIONS, MAX_WORDS, MAX_MATCHES = 6, 100, 5
@@ -79,7 +79,7 @@ class Index:
                 walk(char, tree(char))
         self.names = {p: names_of(p) for p in {**RTK, **PART_NAMES, **RADICALS}}
 
-        my_words.cache_clear()  # with your newest cards
+        read_decks.cache_clear()  # with your newest cards
         self.words = my_words()
         self.rate()
         self.word_count = defaultdict(int)
@@ -207,7 +207,9 @@ class Index:
             use += (symbol_button(part) if len(part) == 1 else "") + "</div>"
             extra = self.appears_in(part, len(parts) == 1)
             extra += f'<div class="a">{listed}</div>' if single and listed else ""
-            sections += section(part, config, extra, is_word=single, top=use if picking else "")
+            decks = decks_text(part) if len(part) == 1 else ""
+            where = f'<div class="n">{escape(f"In your decks: {decks}" if decks else "Not in your decks")}</div>'
+            sections += section(part, config, extra, is_word=single, top=use if picking else where)
         if others:
             sections += f'<section><div class="n">Similar names ({len(others)})</div>{self.chips(others[:MAX_WORDS])}</section>'
         sections = typed + sections

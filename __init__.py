@@ -229,7 +229,7 @@ def color_of(char, hit):
 
 KANJI = re.compile(r"[㐀-䶿一-鿿豈-﫿\U00020000-\U000323AF]")  # the last range is rare ones, e.g. 𠂉
 
-DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "kanji_frequency": True, "part_frequency": False, "word_frequency": True, "word_list": "global", "word_box": False, "word_open": True, "dev_mode": False, "dev_view": True, "fields": {}}
+DEFAULTS = {"width": 460, "width_min": 260, "width_percent": 33, "text_size": 15, "side": "right", "stories": 2, "levels": 0, "open_only_on_answer": False, "other_forms": True, "similar": True, "deck_tags": False, "kanji_frequency": True, "part_frequency": False, "word_frequency": True, "word_list": "global", "word_box": False, "word_open": True, "dev_mode": False, "dev_view": True, "fields": {}}
 LIMITS = {"width": (200, 2000), "width_min": (150, 2000), "width_percent": (10, 100), "text_size": (10, 30), "stories": (0, 4), "levels": (0, 6)}  # levels 0 = all
 
 STYLE = """<style>
@@ -259,6 +259,8 @@ font-size:var(--f);line-height:1.45;background:#fff;color:#222;border:1px solid 
 :is(#rtk,#rtk-word) .r{white-space:nowrap;font-size:calc(var(--f)*.73);padding:0 6px;border:1px solid #8888;border-radius:8px}
 #rtk-word section{padding:6px 0}
 :is(#rtk,#rtk-word) .fw{gap:14px}
+#rtk .have{border-color:#2e9e5b;color:#2e7d4f}
+.nightMode #rtk .have{color:#7fd6a0}
 :is(#rtk,#rtk-word) .f0{border-color:#2e9e5b}
 :is(#rtk,#rtk-word) .f1{border-color:#3b8fd0}
 :is(#rtk,#rtk-word) .f2{border-color:#d19a1c}
@@ -473,6 +475,7 @@ def part_html(node, config=DEFAULTS, depth=1, parent=None):
         f'<div{" class=t" if depth == 1 else ""}><div class="p">{glyph_html(part) if icon(part) and not parent else f'<span class="g{" dev" if dev else ""}" lang="ja"{dev}>{icon(part) or "?" * bool(parent)}</span>'}'
         + f'<span class="m">{times and f"<b>{times}</b> "}{names_html(white, gray, dev=parent and part)}'
         + (kanji_tag(glyph, short=True) if is_kanji and config["part_frequency"] else "")
+        + (deck_html(glyph, short=True) if glyph and config["deck_tags"] else "")
         + "</span>"
         + (revert_button(part) + add_button(part) if parent else "")
         + (toggle("+ parts", "sub") if folded else "")
@@ -508,6 +511,12 @@ def other_forms(char):
     return f'<div class="t"><span class="n">Other forms</span><div class="sub">{rows}</div></div>' if rows else ""
 
 
+def deck_html(char, short=False):
+    from .words import deck_tag  # imports from this file, so not at the top
+
+    return deck_tag(char, short)
+
+
 def similar_html(char):
     from .words import similar  # imports from this file, so not at the top
 
@@ -530,6 +539,7 @@ def section(char, config, extra="", is_word=False, top=""):
         + (glyph_html(char, "k") if icon(char) else "")
         + names_html(*white_and_gray(char, names), "kw", dev=parent and char)
         + (kanji_tag(char) if config["kanji_frequency"] else "")
+        + (deck_html(char) if config["deck_tags"] else "")
         + top
         + "".join(part_html(p, config, parent=parent) for p in tree(char))
         + (add_button(char) + revert_button(char) if parent else "")
@@ -592,7 +602,7 @@ def settings():
     config["dev_mode"] = saved.get("dev_mode") is True
     config["dev_view"] = mw.pm.profile.get(DEV_KEY, True)
     config["word_open"] = mw.pm.profile.get(WORD_KEY, True)
-    for key in ("other_forms", "similar", "kanji_frequency", "part_frequency", "word_frequency", "word_box"):
+    for key in ("other_forms", "similar", "deck_tags", "kanji_frequency", "part_frequency", "word_frequency", "word_box"):
         config[key] = saved[key] if type(saved.get(key)) is bool else DEFAULTS[key]
     fields = saved.get("fields")
     config["fields"] = {k: v for k, v in fields.items() if isinstance(v, str)} if isinstance(fields, dict) else {}
@@ -801,6 +811,9 @@ def show_settings():
         "part_frequency": check(frequency, "Show how common a part is, if it is also a kanji (力 in 勝: #50)", "part_frequency", "Parts that are only a form of a kanji, like 亻, get no number."),
         "word_frequency": check(frequency, "Show how common the word is", "word_frequency", "At the top of the panel, for each reading."),
         "word_box": check(frequency, "Show the word in a separate box under the panel", "word_box"),
+        "deck_tags": check(
+            decks, "Show which kanji and parts I have in my decks", "deck_tags", "✓ means you have studied a card with it, new that you haven't yet. Hold the mouse over it to see which deck."
+        ),
         "dev_mode": check(dev, "Click a part to change it, and log every change", "dev_mode", f"The log is {LOG_FILE}"),
     }
     word_list = QComboBox()
@@ -830,9 +843,9 @@ def show_settings():
         chosen = {deck: box.currentData() for deck, box in field_boxes.items()}
         new["fields"] = {k: v for k, v in (config["fields"] | chosen).items() if v is not None}
         mw.addonManager.writeConfig(__name__, new)
-        from .words import my_words
+        from .words import read_decks
 
-        my_words.cache_clear()  # the fields may have changed
+        read_decks.cache_clear()  # the fields may have changed
         refresh(keep_folds=False)  # the old folds would hide a new number of levels
 
 
