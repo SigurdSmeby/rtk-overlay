@@ -67,3 +67,27 @@
 {"time": "2026-12-08 13:35:38", "kanji": "勿", "action": "new name not (white)", "shades": {"before": "", "after": {"not": "white"}}}
 {"time": "2026-12-08 13:36:51", "kanji": "彐", "action": "name pig's head: white -> gray", "shades": {"before": "", "after": {"pig's head": "gray"}}}
 {"time": "2026-12-08 13:37:04", "kanji": "口", "action": "name opening: white -> gray", "shades": {"before": "", "after": {"opening": "gray"}}}
+{"time": "2026-12-08 14:44:43", "kanji": "尸", "action": "name corpse: white -> gray", "shades": {"before": "", "after": {"corpse": "gray"}}}
+{"time": "2026-12-08 14:45:53", "kanji": "由", "action": "add 丨", "parts": {"before": "", "after": "丨"}}
+{"time": "2026-12-08 14:46:03", "kanji": "由", "action": "add 田", "parts": {"before": "丨", "after": "丨 田"}}
+{"time": "2026-12-08 14:46:13", "kanji": "由", "action": "remove 丨", "parts": {"before": "丨 田", "after": "田"}}
+{"time": "2026-12-08 14:46:19", "kanji": "由", "action": "add 丨", "parts": {"before": "田", "after": "田 丨"}}
+{"time": "2026-12-08 14:46:25", "kanji": "由", "action": "remove 田", "parts": {"before": "田 丨", "after": "丨"}}
+{"time": "2026-12-08 14:46:29", "kanji": "由", "action": "add 田", "parts": {"before": "丨", "after": "丨 田"}}
+{"time": "2026-12-08 14:51:39", "kanji": "練", "action": "name practice: gray -> white", "shades": {"before": "", "after": {"practice": "white"}}}
+{"time": "2026-12-08 14:51:39", "kanji": "練", "action": "name knead: white -> gray", "shades": {"before": {"practice": "white"}, "after": {"practice": "white", "knead": "gray"}}}
+{"time": "2026-12-08 14:55:37", "kanji": "羊", "action": "new name wool (gray)", "shades": {"before": "", "after": {"wool": "gray"}}}
+{"time": "2026-12-08 14:55:42", "kanji": "差", "action": "color wool: part -> none", "colors": {"before": "", "after": {"wool": ""}}}
+{"time": "2026-12-08 14:55:42", "kanji": "差", "action": "color wool: none -> main", "colors": {"before": {"wool": ""}, "after": {"wool": "main"}}}
+{"time": "2026-12-08 14:55:43", "kanji": "差", "action": "color wool: main -> part", "colors": {"before": {"wool": "main"}, "after": {"wool": "part"}}}
+{"time": "2026-12-08 14:55:50", "kanji": "差", "action": "color craftsmanship: none -> main", "colors": {"before": {"wool": "part"}, "after": {"wool": "part", "craftsmanship": "main"}}}
+{"time": "2026-12-08 14:55:51", "kanji": "差", "action": "color craftsmanship: main -> part", "colors": {"before": {"wool": "part", "craftsmanship": "main"}, "after": {"wool": "part", "craftsmanship": "part"}}}
+{"time": "2026-12-08 14:56:02", "kanji": "差", "action": "color woolcraft: none -> main", "colors": {"before": {"wool": "part", "craftsmanship": "part"}, "after": {"wool": "part", "craftsmanship": "part", "woolcraft": "main"}}}
+{"time": "2026-12-08 14:56:03", "kanji": "差", "action": "color woolcraft: main -> part", "colors": {"before": {"wool": "part", "craftsmanship": "part", "woolcraft": "main"}, "after": {"wool": "part", "craftsmanship": "part", "woolcraft": "part"}}}
+{"time": "2026-12-08 14:59:32", "kanji": "経", "action": "edit", "names": {"before": "", "after": ["sutra", "sūtra", "pass thru"]}, "white": {"before": "", "after": 1}}
+{"time": "2026-12-08 15:10:46", "kanji": "寸", "action": "new name measure (white)", "shades": {"before": "", "after": {"measure": "white"}}}
+{"time": "2026-12-08 15:10:48", "kanji": "寸", "action": "name sun (unit of measurement): white -> gray", "shades": {"before": {"measure": "white"}, "after": {"measure": "white", "sun (unit of measurement)": "gray"}}}
+{"time": "2026-12-08 15:10:51", "kanji": "寸", "action": "name glue: white -> gray", "shades": {"before": {"measure": "white", "sun (unit of measurement)": "gray"}, "after": {"measure": "white", "sun (unit of measurement)": "gray", "glue": "gray"}}}
+{"time": "2026-12-08 15:11:21", "kanji": "寸", "action": "edit", "names": {"before": "", "after": ["measure", "foot/10", "sun (unit of measurement)", "glue"]}, "white": {"before": "", "after": 1}, "shades": {"before": {"measure": "white", "sun (unit of measurement)": "gray", "glue": "gray"}, "after": ""}}
+{"time": "2026-12-08 15:12:08", "kanji": "召", "action": "name summon: white -> gray", "shades": {"before": "", "after": {"summon": "gray"}}}
+{"time": "2026-12-08 16:15:30", "kanji": "然", "action": "edit", "names": {"before": "", "after": ["sort of thing", "if so", "in that case", "so"]}, "white": {"before": "", "after": 1}}

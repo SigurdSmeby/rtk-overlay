@@ -110,5 +110,62 @@
   "shades": {
    "opening": "gray"
   }
+ },
+ "尸": {
+  "shades": {
+   "corpse": "gray"
+  }
+ },
+ "由": {
+  "parts": "丨 田"
+ },
+ "練": {
+  "shades": {
+   "practice": "white",
+   "knead": "gray"
+  }
+ },
+ "羊": {
+  "shades": {
+   "wool": "gray"
+  }
+ },
+ "差": {
+  "colors": {
+   "wool": "part",
+   "craftsmanship": "part",
+   "woolcraft": "part"
+  }
+ },
+ "経": {
+  "names": [
+   "sutra",
+   "sūtra",
+   "pass thru"
+  ],
+  "white": 1
+ },
+ "寸": {
+  "names": [
+   "measure",
+   "foot/10",
+   "sun (unit of measurement)",
+   "glue"
+  ],
+  "white": 1
+ },
+ "召": {
+  "shades": {
+   "summon": "gray"
+  }
+ },
+ "然": {
+  "names": [
+   "sort of thing",
+   "if so",
+   "in that case",
+   "so"
+  ],
+  "white": 1
  }
 }
