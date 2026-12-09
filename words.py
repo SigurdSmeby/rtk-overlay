@@ -9,7 +9,7 @@ from anki.utils import ids2str, strip_html
 from aqt import dialogs, mw
 
 from .frequency import bare
-from . import ANSWER_FIELDS, KANJI, RADICALS, RTK, linked_field, settings, tree
+from . import ANSWER_FIELDS, KANJI, RADICALS, RTK, cloze, linked_field, settings, tree
 
 MAX_SIMILAR, MIN_SCORE = 4, 0.5
 STUDIED = ' <span class="r have">studied</span>'
@@ -36,6 +36,9 @@ def read_decks():
         if key not in linked:
             linked[key] = linked_field(deck_id, note, fields)
         if linked[key] not in note:
+            continue
+        if cloze and cloze.is_cloze(note):
+            cloze.add_words(note_id, note[linked[key]], words, alone, inside, notes_of)
             continue
         word = re.sub(r"\[.*?\]", "", strip_html(note[linked[key]])).strip()  # Migaku: 二人[ふたり;a]
         for char in {word} if len(word) == 1 else set(KANJI.findall(word)):

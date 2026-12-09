@@ -48,6 +48,11 @@ from .frequency import SOURCE, WORD_LISTS, kanji_tag, word_rows
 
 AUTOMATIC_FIELDS = ("Word", "Kanji")  # the first one a note has
 ANSWER_FIELDS = ("Kanji", "Radical")  # here the panel is the answer itself
+# Your own cloze support, kept out of git: used only when private/cloze.py is there.
+if (Path(__file__).parent / "private" / "cloze.py").exists():
+    from .private import cloze
+else:
+    cloze = None
 OPEN_KEY = "rtk_overlay_open"  # kept in the Anki profile, so it survives restarts
 WORD_KEY = "rtk_overlay_word_open"  # same, for the separate box with the word
 DEV_KEY = "rtk_overlay_dev_view"  # same: which view the dev button was left in
@@ -627,12 +632,21 @@ def linked_field(deck_id, note, fields):
     for i in [deck_id, *(d["id"] for d in reversed(mw.col.decks.parents(deck_id)))]:
         if str(i) in fields:
             return fields[str(i)]
-    return next((f for f in AUTOMATIC_FIELDS if f in note), "")
+    return next((f for f in AUTOMATIC_FIELDS + (cloze.FIELDS if cloze else ()) if f in note), "")
 
 
-def hide_word(config, field, is_answer):
+def waits(field, note):
+    """Here the panel would give the answer away on the question side."""
+    return field in ANSWER_FIELDS or bool(cloze and cloze.is_cloze(note))
+
+
+def card_word(card, note, field):
+    return cloze.card_text(card, note, field) if cloze else note[field]
+
+
+def hide_word(config, wait, is_answer):
     """Where the panel waits for the answer, so does the word box: word_open None is closed, and a click is just a peek."""
-    if not is_answer and (config["open_only_on_answer"] or field in ANSWER_FIELDS):
+    if not is_answer and (config["open_only_on_answer"] or wait):
         config["word_open"] = None
 
 
@@ -643,10 +657,10 @@ def on_card_will_show(text, card, kind):
         return text
     is_answer = kind.endswith("Answer")
     is_open = is_answer if config["open_only_on_answer"] else mw.pm.profile.get(OPEN_KEY, True)
-    if field in ANSWER_FIELDS and not is_answer:
+    if waits(field, note) and not is_answer:
         is_open = False
-    hide_word(config, field, is_answer)
-    html = panel(note[field], is_open, config)
+    hide_word(config, waits(field, note), is_answer)
+    html = panel(card_word(card, note, field), is_open, config)
     return text + STYLE + html if html else text
 
 
@@ -676,8 +690,8 @@ def refresh(keep_folds=True):
     if card:
         note, config = card.note(), settings()
         field = linked_field(card.odid or card.did, note, config["fields"])
-        hide_word(config, field, mw.reviewer.state == "answer")
-        html = panel(note[field], True, config) if field in note else ""
+        hide_word(config, waits(field, note), mw.reviewer.state == "answer")
+        html = panel(card_word(card, note, field), True, config) if field in note else ""
         box, side, own = (f"document.getElementById('{i}')" for i in ("rtk", "rtk-side", "rtk-word"))
         put = (
             f"() => {{ const open = !{box} || {box}.open, word = {own}?.open; {side}.outerHTML = {json.dumps(html)};"

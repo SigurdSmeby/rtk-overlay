@@ -7,3 +7,5 @@ user_files/review.html
 user_files/my_stories*
 user_files/*.broken.json
 user_files/*.tmp
+# your own cloze support, see private/cloze.py
+private/
