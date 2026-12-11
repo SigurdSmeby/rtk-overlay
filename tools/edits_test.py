@@ -3,6 +3,13 @@ import sys,importlib,json
 src=open(sys.argv[4]).read(); exec(src[:src.index("R=m.RADICALS")])
 assert "/scratchpad/" in m.__file__ and not m.EDITS_FILE.exists() and not m.STORIES_FILE.exists()
 D=m.DEFAULTS; P_=lambda k,**c:m.panel(k,True,{**D,**c}); parts=lambda k:[g or n[0] for g,n,_ in m.tree(k)]
+# defaults.json: loaded, not written to your file, and the fallback for back to original
+assert m.EDITS["口"]=={"shades":{"opening":"gray"}} and m.row_names("口",["mouth"])==(["mouth"],["opening"]) and m.changed()==[]
+m.save_edit("口",{"shades":{}}); assert m.changed()==["口"] and m.EDITS_FILE.exists(); m.save_edit("口",{}); assert m.EDITS["口"]==m.BASE["口"] and json.loads(m.EDITS_FILE.read_text())=={}
+m.EDITS_FILE.unlink(); m.STORIES_FILE.unlink(); print("defaults")
+m.BASE.clear(); m.EDITS.clear(); m.read_edits(); m.load_data()  # the checks below were written for no defaults
+def fresh():  # a restart, still without defaults
+    r=importlib.reload(m); r.BASE.clear(); r.EDITS.clear(); r.read_edits(); r.load_data(); return r
 base=json.dumps(m.RTK,sort_keys=True)
 try:
     for k in m.RTK:  # what the edit window shows must read back as the same parts
@@ -13,7 +20,7 @@ try:
     sub=next(n for n in m.tree("解") if n[0]=="角"); assert [x[0] for x in sub[2]]==["⺈","月"]
     assert m.RTK["角"][1][0]=="MINE" and "MINE" in P_("角",stories=0).split("<details class")[0] and P_("角",stories=4).count('<div class="s own">MINE</div><div class="s"')==1
     m.save_edit("亻",{"story":"FORM"}); assert "FORM" in P_("何")
-    m=importlib.reload(m); assert m.EDITS["角"]["parts"]=="⺈ 月" and m.RTK["角"][1][0]=="MINE"; print("survives restart")
+    m=fresh(); assert m.EDITS["角"]["parts"]=="⺈ 月" and m.RTK["角"][1][0]=="MINE"; print("survives restart")
     m.save_edit("角",{}); m.save_edit("亻",{}); assert json.dumps(m.RTK,sort_keys=True)==base; print("reset gives the original")
     m.refresh=lambda:None
     def red(k,c): return {x.lower() for x in re.findall(f'<mark class="{c}"[^>]*>(.*?)</mark>',m.story_html(m.RTK[k][1],k))}
@@ -49,9 +56,9 @@ try:
             for dev in (False,True): assert re.sub("<[^>]+>","",m.story_html([st],k,dev=dev))==m.escape(st)+"☆"*dev,(k,st)
     m.save_edit("key",{"symbol":"ユ"}); assert ">ユ</button>" in P_("候") and m.parts_text("候")=="亻 丨 key 矢"; m.save_edit("key",{}); print("colors and symbols")
     assert not m.LOG_FILE.exists(); mw.addonManager.getConfig=lambda n:{"dev_mode":True}; m.save_edit("禾",{"parts":"ハ 木"},"replace 丿 with ハ"); line=json.loads(m.LOG_FILE.read_text()); assert line["parts"]=={"before":"丿 木","after":"ハ 木"}; m.save_edit("禾",{}); m.LOG_FILE.unlink(); mw.addonManager.getConfig=lambda n:{}; print("log only in dev mode")
-    m.EDITS_FILE.write_text("{broken"); m=importlib.reload(m); assert not m.EDITS and not m.EDITS_FILE.exists() and m.EDITS_FILE.with_suffix(".broken.json").read_text()=="{broken"; print("damaged file kept aside")
-    read=lambda f:json.loads(f.read_text()); old={"角":{"story":"MINE","parts":"⺈ 月"},"誘":{"favorites":["X"]}}; m.EDITS_FILE.write_text(json.dumps(old)); m=importlib.reload(m)
-    for _ in range(2): assert m.EDITS==old and read(m.EDITS_FILE)=={"角":{"parts":"⺈ 月"}} and read(m.STORIES_FILE)=={"角":{"story":"MINE"},"誘":{"favorites":["X"]}}; m=importlib.reload(m)
+    m.EDITS_FILE.write_text("{broken"); m=fresh(); assert not m.EDITS and not m.EDITS_FILE.exists() and m.EDITS_FILE.with_suffix(".broken.json").read_text()=="{broken"; print("damaged file kept aside")
+    read=lambda f:json.loads(f.read_text()); old={"角":{"story":"MINE","parts":"⺈ 月"},"誘":{"favorites":["X"]}}; m.EDITS_FILE.write_text(json.dumps(old)); m=fresh()
+    for _ in range(2): assert m.EDITS==old and read(m.EDITS_FILE)=={"角":{"parts":"⺈ 月"}} and read(m.STORIES_FILE)=={"角":{"story":"MINE"},"誘":{"favorites":["X"]}}; m=fresh()
     mw.addonManager.getConfig=lambda n:{"dev_mode":True}; m.save_edit("誘",{"story":"SECRET"}); assert not m.LOG_FILE.exists(); mw.addonManager.getConfig=lambda n:{}
     m.save_edit("誘",{}); m.save_edit("角",{}); assert read(m.STORIES_FILE)==read(m.EDITS_FILE)=={}; print("stories and favorites in their own file, never logged")
     assert "Other forms" in P_("人") and "Other forms" not in P_("人",other_forms=False)

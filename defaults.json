@@ -10,24 +10,12 @@
    "noon": "white"
   }
  },
- "关": {
-  "parts": "丷 天"
- },
- "向": {
-  "parts": "丶 冋"
- },
  "冋": {
   "shades": {
    "helmet": "white",
    "alien": "gray",
    "hood": "white"
   }
- },
- "九": {
-  "parts": "丿 乚 一"
- },
- "白": {
-  "parts": "丶 日"
  },
  "始": {
   "names": [
@@ -65,23 +53,6 @@
    "grain": "gray"
   }
  },
- "丿": {
-  "names": [
-   "drop",
-   "slash",
-   "bend",
-   "katakana"
-  ],
-  "white": 1,
-  "shades": {
-   "slash": "white",
-   "drop": "gray",
-   "bend": "gray"
-  }
- },
- "答": {
-  "parts": "⺮ 合"
- },
  "住": {
   "names": [
    "dwell",
@@ -115,9 +86,6 @@
   "shades": {
    "corpse": "gray"
   }
- },
- "由": {
-  "parts": "丨 田"
  },
  "練": {
   "shades": {
@@ -167,5 +135,101 @@
    "so"
   ],
   "white": 1
+ },
+ "鼠": {
+  "colors": {
+   "rat": "",
+   "mortar": "part",
+   "plows": "part",
+   "drops": "main"
+  }
+ },
+ "鹵": {
+  "colors": {
+   "salt": "main"
+  }
+ },
+ "鬯": {
+  "colors": {
+   "herb": "part"
+  }
+ },
+ "丿": {
+  "names": [
+   "drop",
+   "slash",
+   "bend",
+   "katakana"
+  ],
+  "white": 1,
+  "shades": {
+   "bend": "white",
+   "drop": "gray",
+   "slash": "white"
+  }
+ },
+ "貝": {
+  "shades": {
+   "money": "gray",
+   "clam": "white"
+  }
+ },
+ "唱": {
+  "names": [
+   "chant",
+   "recite",
+   "call upon",
+   "yell"
+  ],
+  "white": 1
+ },
+ "帰": {
+  "names": [
+   "homecoming",
+   "arrive at",
+   "lead to"
+  ],
+  "white": 1
+ },
+ "写": {
+  "names": [
+   "copy",
+   "be photographed",
+   "describe"
+  ],
+  "white": 1
+ },
+ "彳": {
+  "shades": {
+   "nelson": "gray",
+   "going": "white",
+   "The Flash": "white"
+  }
+ },
+ "館": {
+  "names": [
+   "Bldg.",
+   "building",
+   "mansion"
+  ],
+  "white": 1,
+  "shades": {
+   "building": "white"
+  }
+ },
+ "様": {
+  "names": [
+   "Esq.",
+   "Mr./Mrs."
+  ],
+  "white": 1,
+  "shades": {
+   "Mr./Mrs.": "white"
+  }
+ },
+ "床": {
+  "shades": {
+   "floor": "gray"
+  }
  }
 }

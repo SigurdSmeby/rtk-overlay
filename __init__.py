@@ -74,6 +74,8 @@ LOG_FILE = USER_FILES / "dev_log.jsonl"  # every edit made in dev mode, one JSON
 # "shades": {name moved or added in dev mode: "white" or "gray"},
 # "parts": "亠 𠃊", "symbol": character to show, "colors": {word in its stories: one of COLORS}}}
 EDITS = {}
+# Changes everyone gets, same format without stories. Your own edits of a kanji replace these, except stories and favorites
+BASE = json.loads((Path(__file__).parent / "defaults.json").read_text(encoding="utf8"))
 PART_NAMES = {}  # every RTK name a part goes by, in any kanji
 
 
@@ -115,6 +117,8 @@ def load_data():
     if FIXES.exists():
         apply_fixes(FIXES.read_text(encoding="utf8"))
     for char, edit in EDITS.items():
+        if not edit.keys() & {"parts", *PERSONAL}:  # names and colors don't need an entry
+            continue
         entry = RTK.setdefault(char, ["", [], []])
         if "parts" in edit:
             set_parts(char, edit["parts"])
@@ -131,6 +135,7 @@ def load_data():
 def read_edits():
     """Your edits from disk. A damaged file is set aside, so the next save can't overwrite it."""
     mixed = False  # until December 2026 everything was in my_edits.json
+    EDITS.update(json.loads(json.dumps(BASE)))  # a copy, so edits can't change BASE
     for file in (STORIES_FILE, EDITS_FILE):
         if not file.exists():
             continue
@@ -140,7 +145,8 @@ def read_edits():
             os.replace(file, file.with_suffix(".broken.json"))
             continue
         for char, edit in saved.items():
-            EDITS[char] = EDITS.get(char, {}) | edit
+            old = EDITS.get(char, {})
+            EDITS[char] = (own(old) if edit.keys() - PERSONAL else old) | edit
             mixed |= file == EDITS_FILE and bool(edit.keys() & PERSONAL)
     if mixed:
         write_edits(EDITS)
@@ -151,6 +157,7 @@ def write_edits(edits):
     USER_FILES.mkdir(exist_ok=True)
     for file, personal in ((STORIES_FILE, True), (EDITS_FILE, False)):  # stories first, so moving them can't lose any
         part = {char: {k: v for k, v in edit.items() if (k in PERSONAL) == personal} for char, edit in edits.items()}
+        part = {char: edit for char, edit in part.items() if personal or edit != BASE.get(char, {})}  # the defaults aren't yours
         temporary = file.with_suffix(".tmp")
         temporary.write_text(json.dumps({c: e for c, e in part.items() if e}, ensure_ascii=False, indent=1), encoding="utf8")
         os.replace(temporary, file)
@@ -165,6 +172,8 @@ def snapshot(char):
 def save_edit(char, edit, action="edit"):
     """Store the edit for one kanji ({} = back to the original) and use it right away. Dev mode also logs it."""
     before = snapshot(char)
+    if not edit.keys() - PERSONAL:  # back to the original = the defaults
+        edit = BASE.get(char, {}) | edit
     changed = {k: v for k, v in EDITS.items() if k != char} | ({char: edit} if edit else {})
     write_edits(changed)
     EDITS.clear()
@@ -441,12 +450,17 @@ def move_name(part, name, shade):
 
 def changed():
     """Everything with a change other than your own and favorite stories."""
-    return [char for char, edit in EDITS.items() if edit.keys() - PERSONAL]
+    return [char for char, edit in EDITS.items() if {k: v for k, v in edit.items() if k not in PERSONAL} != BASE.get(char, {})]
+
+
+def own(edit):
+    """Only your stories and favorites."""
+    return {k: v for k, v in edit.items() if k in PERSONAL}
 
 
 def revert(char):
     """Dev mode: back to the original, but keep the story you wrote and your favorites."""
-    save_edit(char, {k: v for k, v in EDITS.get(char, {}).items() if k in PERSONAL}, "revert")
+    save_edit(char, own(EDITS.get(char, {})), "revert")
 
 
 def revert_all():

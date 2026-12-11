@@ -91,3 +91,44 @@
 {"time": "2026-12-08 15:11:21", "kanji": "寸", "action": "edit", "names": {"before": "", "after": ["measure", "foot/10", "sun (unit of measurement)", "glue"]}, "white": {"before": "", "after": 1}, "shades": {"before": {"measure": "white", "sun (unit of measurement)": "gray", "glue": "gray"}, "after": ""}}
 {"time": "2026-12-08 15:12:08", "kanji": "召", "action": "name summon: white -> gray", "shades": {"before": "", "after": {"summon": "gray"}}}
 {"time": "2026-12-08 16:15:30", "kanji": "然", "action": "edit", "names": {"before": "", "after": ["sort of thing", "if so", "in that case", "so"]}, "white": {"before": "", "after": 1}}
+{"time": "2026-12-09 10:13:14", "kanji": "疋", "action": "add 龰", "parts": {"before": "", "after": "龰"}}
+{"time": "2026-12-09 10:23:11", "kanji": "鼠", "action": "color rat: part -> none", "colors": {"before": "", "after": {"rat": ""}}}
+{"time": "2026-12-09 10:23:12", "kanji": "鼠", "action": "color mortar: none -> main", "colors": {"before": {"rat": ""}, "after": {"rat": "", "mortar": "main"}}}
+{"time": "2026-12-09 10:23:13", "kanji": "鼠", "action": "color plows: none -> main", "colors": {"before": {"rat": "", "mortar": "main"}, "after": {"rat": "", "mortar": "main", "plows": "main"}}}
+{"time": "2026-12-09 10:23:14", "kanji": "鼠", "action": "color plows: main -> part", "colors": {"before": {"rat": "", "mortar": "main", "plows": "main"}, "after": {"rat": "", "mortar": "main", "plows": "part"}}}
+{"time": "2026-12-09 10:23:15", "kanji": "鼠", "action": "color mortar: main -> part", "colors": {"before": {"rat": "", "mortar": "main", "plows": "part"}, "after": {"rat": "", "mortar": "part", "plows": "part"}}}
+{"time": "2026-12-09 10:23:17", "kanji": "鼠", "action": "color drops: none -> main", "colors": {"before": {"rat": "", "mortar": "part", "plows": "part"}, "after": {"rat": "", "mortar": "part", "plows": "part", "drops": "main"}}}
+{"time": "2026-12-09 10:23:25", "kanji": "鼠", "action": "add 臼", "parts": {"before": "", "after": "臼"}}
+{"time": "2026-12-09 10:23:42", "kanji": "鼠", "action": "add plow", "parts": {"before": "臼", "after": "臼 plow"}}
+{"time": "2026-12-09 10:23:47", "kanji": "鼠", "action": "add plow", "parts": {"before": "臼 plow", "after": "臼 plow plow"}}
+{"time": "2026-12-09 10:24:13", "kanji": "鼠", "action": "replace plow with 丶", "parts": {"before": "臼 plow plow", "after": "臼 丶 plow"}}
+{"time": "2026-12-09 10:24:47", "kanji": "鹵", "action": "color salt: part -> none", "colors": {"before": "", "after": {"salt": ""}}}
+{"time": "2026-12-09 10:24:48", "kanji": "鹵", "action": "color salt: none -> main", "colors": {"before": {"salt": ""}, "after": {"salt": "main"}}}
+{"time": "2026-12-09 10:33:28", "kanji": "鬯", "action": "color herb: none -> main", "colors": {"before": "", "after": {"herb": "main"}}}
+{"time": "2026-12-09 10:33:30", "kanji": "鬯", "action": "color herb: main -> part", "colors": {"before": {"herb": "main"}, "after": {"herb": "part"}}}
+{"time": "2026-12-09 10:37:19", "kanji": "質", "action": "replace 斤 with 丿", "parts": {"before": "斤×2 貝", "after": "丿×2 貝"}}
+{"time": "2026-12-09 10:37:21", "kanji": "丿", "action": "revert", "names": {"before": ["drop", "slash", "bend", "katakana"], "after": ""}, "white": {"before": 1, "after": ""}, "shades": {"before": {"slash": "white", "drop": "gray", "bend": "gray"}, "after": ""}}
+{"time": "2026-12-09 10:37:42", "kanji": "質", "action": "replace 丿 with 斤", "parts": {"before": "丿×2 貝", "after": "斤×2 貝"}}
+{"time": "2026-12-09 10:39:02", "kanji": "丿", "action": "name katakana no: gray -> white", "shades": {"before": "", "after": {"katakana no": "white"}}}
+{"time": "2026-12-09 10:39:03", "kanji": "丿", "action": "name katakana no: white -> gray", "shades": {"before": {"katakana no": "white"}, "after": {"katakana no": "gray"}}}
+{"time": "2026-12-09 10:39:18", "kanji": "丿", "action": "edit", "names": {"before": "", "after": ["drop", "slash", "bend", "katakana"]}, "white": {"before": "", "after": 1}, "shades": {"before": {"katakana no": "gray"}, "after": ""}}
+{"time": "2026-12-09 10:39:24", "kanji": "丿", "action": "name bend: gray -> white", "shades": {"before": "", "after": {"bend": "white"}}}
+{"time": "2026-12-09 10:39:25", "kanji": "丿", "action": "name drop: white -> gray", "shades": {"before": {"bend": "white"}, "after": {"bend": "white", "drop": "gray"}}}
+{"time": "2026-12-09 10:39:29", "kanji": "丿", "action": "name slash: gray -> white", "shades": {"before": {"bend": "white", "drop": "gray"}, "after": {"bend": "white", "drop": "gray", "slash": "white"}}}
+{"time": "2026-12-09 10:52:32", "kanji": "貝", "action": "name money: white -> gray", "shades": {"before": "", "after": {"money": "gray"}}}
+{"time": "2026-12-09 10:52:34", "kanji": "貝", "action": "name clam: gray -> white", "shades": {"before": {"money": "gray"}, "after": {"money": "gray", "clam": "white"}}}
+{"time": "2026-12-09 10:53:46", "kanji": "唱", "action": "edit", "names": {"before": "", "after": ["chant", "recite", "call upon", "yell"]}, "white": {"before": "", "after": 1}}
+{"time": "2026-12-09 10:55:19", "kanji": "帰", "action": "edit", "names": {"before": "", "after": ["homecoming", "arrive at", "lead to"]}, "white": {"before": "", "after": 1}}
+{"time": "2026-12-09 10:56:34", "kanji": "写", "action": "edit", "names": {"before": "", "after": ["copy", "be photographed", "describe"]}, "white": {"before": "", "after": 1}}
+{"time": "2026-12-10 11:08:13", "kanji": "彳", "action": "name nelson: white -> gray", "shades": {"before": "", "after": {"nelson": "gray"}}}
+{"time": "2026-12-10 11:08:14", "kanji": "彳", "action": "name going: gray -> white", "shades": {"before": {"nelson": "gray"}, "after": {"nelson": "gray", "going": "white"}}}
+{"time": "2026-12-10 11:08:19", "kanji": "彳", "action": "name The Flash: white -> gray", "shades": {"before": {"nelson": "gray", "going": "white"}, "after": {"nelson": "gray", "going": "white", "The Flash": "gray"}}}
+{"time": "2026-12-10 11:08:21", "kanji": "彳", "action": "name The Flash: gray -> white", "shades": {"before": {"nelson": "gray", "going": "white", "The Flash": "gray"}, "after": {"nelson": "gray", "going": "white", "The Flash": "white"}}}
+{"time": "2026-12-10 12:14:48", "kanji": "館", "action": "edit", "names": {"before": "", "after": ["Bldg.", "building", "mansion"]}, "white": {"before": "", "after": 1}}
+{"time": "2026-12-10 12:14:54", "kanji": "館", "action": "name building: gray -> white", "shades": {"before": "", "after": {"building": "white"}}}
+{"time": "2026-12-10 16:14:52", "kanji": "様", "action": "edit", "names": {"before": "", "after": ["Esq.", "Mr./Mrs."]}, "white": {"before": "", "after": 1}}
+{"time": "2026-12-10 16:14:57", "kanji": "様", "action": "name Mr./Mrs.: gray -> white", "shades": {"before": "", "after": {"Mr./Mrs.": "white"}}}
+{"time": "2026-12-10 16:15:05", "kanji": "様", "action": "edit", "names": {"before": ["Esq.", "Mr./Mrs."], "after": ["Esq. Mr./Mrs."]}, "shades": {"before": {"Mr./Mrs.": "white"}, "after": ""}}
+{"time": "2026-12-10 16:15:18", "kanji": "様", "action": "edit", "names": {"before": ["Esq. Mr./Mrs."], "after": ["Esq.", "Mr./Mrs."]}}
+{"time": "2026-12-10 16:15:20", "kanji": "様", "action": "name Mr./Mrs.: gray -> white", "shades": {"before": "", "after": {"Mr./Mrs.": "white"}}}
+{"time": "2026-12-11 11:14:30", "kanji": "床", "action": "new name floor (gray)", "shades": {"before": "", "after": {"floor": "gray"}}}

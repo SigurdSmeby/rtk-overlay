@@ -9,3 +9,5 @@ user_files/*.broken.json
 user_files/*.tmp
 # your own cloze support, see private/cloze.py
 private/
+# your own changes; the shared ones are in defaults.json
+user_files/my_edits.json

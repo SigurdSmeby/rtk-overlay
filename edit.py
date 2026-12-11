@@ -3,7 +3,7 @@ from aqt import mw
 from aqt.qt import QApplication, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QPlainTextEdit, QRadioButton
 from aqt.utils import showWarning
 
-from . import EDITS, PART_NAMES, RADICALS, RTK, names_of, parts_text, refresh, save_edit, set_shade, white_and_gray
+from . import BASE, EDITS, PART_NAMES, RADICALS, RTK, names_of, parts_text, refresh, save_edit, set_shade, white_and_gray
 
 
 def wrong_part(char, text):
@@ -37,7 +37,7 @@ def show_edit(char):
     buttons = QDialogButtonBox(kinds.Save | kinds.Cancel | kinds.Reset)
     reset = buttons.button(kinds.Reset)
     reset.setText("Back to original")
-    reset.setEnabled(bool(edit))
+    reset.setEnabled(edit != BASE.get(char, {}))
     form.addRow(buttons)
 
     def finish(new):

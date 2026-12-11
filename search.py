@@ -311,7 +311,8 @@ class SearchWindow(QDialog):
         layout.addLayout(top)
         self.show_banner()
         layout.addWidget(self.web, 1)
-        self.finished.connect(self.web.cleanup)
+        # finished sends the result code; Anki 26.11's cleanup() takes no arguments and raises on it
+        self.finished.connect(lambda _result: self.web.cleanup())
         self.search()
 
     def search(self, keep=False):
